@@ -44,7 +44,7 @@ from pathlib import Path
 from ..config import Config
 from ..model import CollectionNote, Session, SessionKind, UsageMetric
 from ..provenance import SRC_CLAUDE_SESSION_FILE, unavailable
-from .attribution import SessionUsage, TokenCounts
+from .attribution import UNKNOWN_MODEL, SessionUsage, TokenCounts
 
 PROVIDER = "claude"
 
@@ -149,7 +149,7 @@ def read_transcript(path: Path, session_id: str) -> tuple[SessionUsage, str | No
             seen.add(key)
 
             model = message.get("model")
-            model_name = model if isinstance(model, str) and model else "unknown"
+            model_name = model if isinstance(model, str) and model else UNKNOWN_MODEL
             counts = TokenCounts(**{k: _as_count(usage.get(k)) for k in _COUNTER_KEYS})
             by_model[model_name] = by_model.get(model_name, TokenCounts()) + counts
 

@@ -16,6 +16,7 @@ from rollcall.provenance import Provenance
 from rollcall.usage import pricing
 from rollcall.usage.attribution import (
     COUNTER_NAMES,
+    UNKNOWN_MODEL,
     SessionUsage,
     TokenCounts,
     attribute,
@@ -265,6 +266,65 @@ def test_one_unpriced_model_withholds_the_whole_worktree_cost() -> None:
         [make_ownership(WT_A)],
     )
     assert find(metrics, "cost_usd", WT_A).value.provenance is Provenance.UNAVAILABLE
+
+
+def test_a_bucket_with_an_unpriceable_record_costs_unavailable_not_zero() -> None:
+    """A zero-token record naming no model must not be priced at 0.00.
+
+    Regression: ``_cost_for`` used to skip any model with a zero token count, which
+    removed it from the audit before it could be recorded as unpriced. A bucket holding
+    exactly one such record then reported an available ``~0.0`` beside genuinely
+    UNAVAILABLE rows, which reads as "this cost nothing" rather than "we could not price
+    this". A zero is a value.
+    """
+    stranded = SessionUsage(
+        provider="claude",
+        session_id="no-model",
+        by_model={UNKNOWN_MODEL: TokenCounts(0, 0, 0, 0)},
+        source="test",
+    )
+    metrics, _ = attribute([stranded], [])
+    for name in ("cost_usd_unattributed", "cost_usd_total"):
+        cost = find(metrics, name)
+        assert cost.value.provenance is Provenance.UNAVAILABLE
+        assert cost.value.value is None
+        assert cost.value.note is not None and "named no model" in cost.value.note
+
+
+def test_an_unpriceable_bucket_makes_the_total_unavailable_but_spares_priced_parts() -> None:
+    """An UNAVAILABLE total over priced parts is correct; a total that drops them is not."""
+    stranded = SessionUsage(
+        provider="claude",
+        session_id="no-model",
+        by_model={UNKNOWN_MODEL: TokenCounts(0, 0, 0, 0)},
+        source="test",
+    )
+    metrics, _ = attribute([usage("sess-1"), stranded], [make_ownership(WT_A, session_id="sess-1")])
+    assert find(metrics, "cost_usd", WT_A).value.provenance is Provenance.ESTIMATED
+    assert find(metrics, "cost_usd_unattributed").value.provenance is Provenance.UNAVAILABLE
+    assert find(metrics, "cost_usd_total").value.provenance is Provenance.UNAVAILABLE
+
+
+def test_a_bucket_with_no_consumption_at_all_costs_zero() -> None:
+    """The boundary: nothing consumed is genuinely $0, not an unknown."""
+    metrics, _ = attribute([usage("sess-1")], [make_ownership(WT_A, session_id="sess-1")])
+    bucket = find(metrics, "cost_usd_unattributed")
+    assert bucket.value.provenance is Provenance.ESTIMATED
+    assert bucket.value.value == 0.0
+
+
+def test_a_priced_model_with_zero_tokens_costs_zero() -> None:
+    """Removing the zero-token skip must not turn a priced, idle model into an unknown."""
+    idle = SessionUsage(
+        provider="claude",
+        session_id="sess-1",
+        by_model={"claude-sonnet-4-5": TokenCounts(0, 0, 0, 0)},
+        source="test",
+    )
+    metrics, _ = attribute([idle], [make_ownership(WT_A, session_id="sess-1")])
+    cost = find(metrics, "cost_usd", WT_A)
+    assert cost.value.provenance is Provenance.ESTIMATED
+    assert cost.value.value == 0.0
 
 
 def test_price_override_makes_a_previously_unpriced_model_costable() -> None:

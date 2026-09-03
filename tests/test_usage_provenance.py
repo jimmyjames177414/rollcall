@@ -219,6 +219,58 @@ def test_an_unpriced_claude_model_yields_no_dollar_figure(tmp_path: Path, monkey
     assert one(collected, "claude", "input_tokens", CLAUDE_CWD).value.value == 1000.0
 
 
+def test_an_unpriceable_record_yields_no_zero_cost_end_to_end(tmp_path: Path, monkeypatch) -> None:
+    """The reported defect, reproduced through ``collect_usage``.
+
+    A transcript record carrying usage but naming no model used to reach the unattributed
+    bucket and come back as an available ``~0.0`` beside two UNAVAILABLE rows. Passing no
+    ownerships puts the session in that bucket, which is where it was seen.
+    """
+    build_machine(tmp_path, monkeypatch, claude_fixture="claude-no-model.jsonl")
+    collected, _ = collect_usage(Config(), sessions(), [])
+
+    for name in ("cost_usd_unattributed", "cost_usd_total"):
+        cost = one(collected, "claude", name)
+        assert cost.value.provenance is Provenance.UNAVAILABLE, f"{name} is not UNAVAILABLE"
+        assert cost.value.value is None
+        assert cost.value.note is not None and "named no model" in cost.value.note
+
+
+def test_an_unavailable_cost_anywhere_forces_an_unavailable_total(
+    metrics: list[UsageMetric],
+) -> None:
+    """The total may not quietly exclude a bucket it could not price."""
+    for provider in ("claude", "codex"):
+        costs = [
+            m
+            for m in metrics
+            if m.provider == provider and m.name.startswith("cost_usd") and m.scope is not None
+        ]
+        bucket = one(metrics, provider, "cost_usd_unattributed")
+        total = one(metrics, provider, "cost_usd_total")
+        unpriceable = [m for m in [*costs, bucket] if m.value.provenance is Provenance.UNAVAILABLE]
+        if unpriceable:
+            assert total.value.provenance is Provenance.UNAVAILABLE, (
+                f"{provider} reports a total while {len(unpriceable)} bucket(s) are unpriceable"
+            )
+
+
+def test_no_cost_is_reported_as_zero_when_it_could_not_be_priced(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """A zero is a value, so ``UNAVAILABLE`` and ``0.0`` must never be interchangeable."""
+    build_machine(tmp_path, monkeypatch, claude_fixture="claude-no-model.jsonl")
+    collected, _ = collect_usage(Config(), sessions(), [])
+    zero_costs = [
+        m
+        for m in collected
+        if m.name.startswith("cost_usd")
+        and m.value.provenance is not Provenance.UNAVAILABLE
+        and m.value.value == 0.0
+    ]
+    assert zero_costs == [], [f"{m.provider}/{m.name}" for m in zero_costs]
+
+
 def test_no_counter_is_silently_zero_for_a_provider_that_omits_it(
     metrics: list[UsageMetric],
 ) -> None:

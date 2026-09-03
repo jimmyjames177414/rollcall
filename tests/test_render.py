@@ -37,6 +37,7 @@ from rollcall.model import (
     RiskKind,
     RiskSeverity,
     SessionKind,
+    SessionState,
     Snapshot,
 )
 from rollcall.provenance import estimated, unavailable
@@ -63,9 +64,13 @@ def mixed_snapshot() -> Snapshot:
     return make_snapshot(
         processes=[make_process(1000), make_process(1001, name="codex", provider_hint="codex")],
         sessions=[
-            make_session("sess-1", context_used=91000, context_limit=100000, model="m-1"),
-            make_session("sess-2", provider="codex", pid=1001),
-            make_session("sess-3", pid=None, kind=SessionKind.BACKGROUND),
+            make_session(
+                "sess-1", name="web-api main", context_used=91000, context_limit=100000, model="m-1"
+            ),
+            make_session(
+                "sess-2", name="auth tests", provider="codex", pid=1001, state=SessionState.IDLE
+            ),
+            make_session("sess-3", name="nightly sweep", pid=None, kind=SessionKind.BACKGROUND),
         ],
         repositories=[make_repository()],
         worktrees=[
@@ -359,6 +364,7 @@ def test_real_data_carries_no_banner() -> None:
 def test_no_ansi_escapes_when_colour_is_off() -> None:
     for out in (
         render.render_table(mixed_snapshot(), color=False, wide=True),
+        render.render_sessions(mixed_snapshot(), color=False),
         render.render_risks(mixed_snapshot(), color=False),
         render.render_capabilities(mixed_snapshot(), color=False),
         render.render_summary(mixed_snapshot(), color=False),
@@ -422,6 +428,104 @@ def test_risks_view_says_so_when_there_is_nothing_wrong() -> None:
     assert "0 worktrees hold uncommitted changes" in out
 
 
+# -------------------------------------------------------------------- sessions
+
+SESSION_ROW = re.compile(r"^  (\S) (\S+/\S+)\s", re.MULTILINE)
+
+
+def session_rows(text: str) -> list[tuple[str, str]]:
+    return SESSION_ROW.findall(text)
+
+
+def test_sessions_view_has_one_row_per_session() -> None:
+    out = render.render_sessions(mixed_snapshot(), color=False)
+    assert len(session_rows(out)) == 3
+    assert "3 sessions" in out
+    assert "2 providers" in out
+    assert "1 background" in out
+
+
+def test_sessions_without_a_worktree_sort_first_and_are_marked() -> None:
+    rows = session_rows(render.render_sessions(mixed_snapshot(), color=False))
+    assert rows[0] == ("!", "claude/background"), rows
+    assert [glyph for glyph, _ in rows[1:]] == ["●", "○"]
+
+
+def test_sessions_view_always_states_the_unattached_count() -> None:
+    out = render.render_sessions(mixed_snapshot(), color=False)
+    assert "1 session owns no worktree (marked ! above)." in out
+    empty = render.render_sessions(make_snapshot(), color=False)
+    assert "0 sessions own no worktree: every one of them maps to a worktree." in empty
+
+
+def test_owning_no_worktree_is_never_rendered_as_a_dash() -> None:
+    """`-` is reserved for what a provider does not expose. "This session holds no
+    worktree" is a fact rollcall established, and it says so in words."""
+    out = render.render_sessions(mixed_snapshot(), color=False)
+    line = next(line for line in out.splitlines() if "no worktree" in line)
+    assert "-" not in line
+
+
+def test_sessions_view_keeps_provenance_on_every_column() -> None:
+    out = render.render_sessions(mixed_snapshot(), color=False)
+    background = next(line for line in out.splitlines() if "claude/background" in line)
+    # pid, model and context are all unexposed for this session, and none of them is a 0.
+    assert background.split().count("-") == 3, background
+    assert re.search(r"\s0\s", background) is None
+
+
+def test_sessions_view_marks_an_estimated_pid() -> None:
+    snapshot = mixed_snapshot()
+    estimated_pid = dataclasses.replace(
+        snapshot.sessions[1], pid=estimated(1001, "os:process-tree", "matched by cwd")
+    )
+    snapshot = dataclasses.replace(
+        snapshot, sessions=(snapshot.sessions[0], estimated_pid, snapshot.sessions[2])
+    )
+    assert "~1001" in render.render_sessions(snapshot, color=False)
+
+
+def test_sessions_view_shows_context_when_the_provider_reports_it() -> None:
+    out = render.render_sessions(mixed_snapshot(), color=False)
+    working = next(line for line in out.splitlines() if "web-api main" in line)
+    assert "91%" in working
+    assert "m-1" in working
+
+
+def test_sessions_view_on_a_machine_with_none() -> None:
+    out = render.render_sessions(make_snapshot(), color=False)
+    assert "0 sessions" in out
+    assert "no provider sessions found." in out
+    assert not session_rows(out)
+
+
+def test_sessions_view_respects_the_terminal_width_and_shows_notes() -> None:
+    out = render.render_sessions(mixed_snapshot(), color=False)
+    for glyph, _ in session_rows(out):
+        assert glyph
+    for line in out.splitlines():
+        if SESSION_ROW.match(line):
+            assert len(line) <= 100, line
+    assert "WSL cannot see Windows-side processes" in out
+
+
+def test_sessions_view_labels_demo_data() -> None:
+    snapshot = dataclasses.replace(mixed_snapshot(), is_demo=True)
+    assert "DEMO DATA" in render.render_sessions(snapshot, color=False).splitlines()[1]
+
+
+def test_sessions_view_colours_only_when_asked() -> None:
+    assert "\x1b[" in render.render_sessions(mixed_snapshot(), color=True)
+    assert "\x1b[" not in render.render_sessions(mixed_snapshot(), color=False)
+
+
+def test_sessions_view_ascii_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    _force_encoding(monkeypatch, "cp437")
+    out = render.render_sessions(mixed_snapshot(), color=False)
+    assert out.isascii()
+    assert [glyph for glyph, _ in session_rows(out)] == ["!", "*", "o"]
+
+
 # ----------------------------------------------------------------- capabilities
 
 
@@ -473,6 +577,7 @@ def test_every_renderer_is_pure(capsys: pytest.CaptureFixture[str]) -> None:
     renderers: list[Any] = [
         render.render_table,
         render.render_summary,
+        render.render_sessions,
         render.render_risks,
         render.render_capabilities,
     ]

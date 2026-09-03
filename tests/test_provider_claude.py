@@ -19,11 +19,17 @@ from rollcall.discovery.providers.base import CommandResult
 from rollcall.discovery.providers.claude import (
     ClaudeAdapter,
     claude_project_roots,
+    parse_daemon_status,
     project_dir_names,
     resolve_project_dir,
 )
 from rollcall.model import SessionKind, SessionState
-from rollcall.provenance import Provenance
+from rollcall.provenance import (
+    SRC_CLAUDE_AGENTS_JSON,
+    SRC_CLAUDE_DAEMON,
+    SRC_CLAUDE_SESSION_FILE,
+    Provenance,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "discovery"
 
@@ -32,10 +38,21 @@ def load(name: str) -> str:
     return (FIXTURES / name).read_text(encoding="utf-8")
 
 
-def runner_returning(payload: str, *, seen: list[tuple[Sequence[str], float]] | None = None):
+def runner_returning(
+    payload: str,
+    *,
+    daemon: str = "",
+    seen: list[tuple[Sequence[str], float]] | None = None,
+):
+    """Dispatches on argv: the adapter runs `agents --json` and, when there is a background
+    session to corroborate, `daemon status`. The daemon default is empty output, which the
+    adapter treats as "could not tell" and which therefore changes nothing."""
+
     def run(argv: Sequence[str], timeout_s: float) -> CommandResult:
         if seen is not None:
             seen.append((list(argv), timeout_s))
+        if "daemon" in argv:
+            return CommandResult(True, daemon)
         return CommandResult(True, payload)
 
     return run
@@ -110,12 +127,14 @@ def test_started_at_is_epoch_milliseconds(tmp_path: Path) -> None:
     )
 
 
-def test_fields_the_command_does_not_expose_are_unavailable(tmp_path: Path) -> None:
+def test_context_is_unavailable_because_nothing_reports_it(tmp_path: Path) -> None:
+    """A cumulative token count is not context occupancy, and no file on the machine holds
+    the latter, so it stays UNAVAILABLE rather than becoming an invented percentage."""
     sessions, _ = adapter(tmp_path, runner_returning(load("claude_agents.json"))).discover(
         Config(), []
     )
     for session in sessions:
-        for field in (session.model, session.context_used_tokens, session.context_limit_tokens):
+        for field in (session.context_used_tokens, session.context_limit_tokens):
             assert field.provenance is Provenance.UNAVAILABLE
             assert field.value is None
             assert field.note
@@ -245,7 +264,7 @@ def test_capabilities_are_not_all_true(tmp_path: Path) -> None:
     caps = adapter(tmp_path, runner_returning("[]")).capabilities()
     assert caps.provider == "claude"
     assert caps.session_discovery is True
-    assert (caps.model_identification, caps.context_usage) == (False, False)
+    assert caps.context_usage is False
     assert (caps.cost, caps.quota) == (False, False)
     assert "background" in caps.notes
 
@@ -342,3 +361,262 @@ def test_real_project_roots_are_all_labelled() -> None:
     for root in claude_project_roots():
         assert root.provenance in {Provenance.OBSERVED, Provenance.ESTIMATED}
         assert root.value
+
+
+# ------------------------------------------------- background sessions and the daemon
+
+SESSION = "b7c1d2e3-0000-4000-8000-000000000002"
+
+DAEMON_DOWN = load("claude_daemon_status_down.txt")
+"""Captured from a real machine on 2026-09-03 with the daemon stopped, paths synthesised."""
+
+
+def test_daemon_status_down_is_parsed_from_the_real_output() -> None:
+    status = parse_daemon_status(DAEMON_DOWN)
+    assert status.reports_not_running is True
+    assert status.roster_age_s == 1180573
+    assert status.error is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "running (pid 4242)\n",
+        "daemon: up\n",
+        "Not Running Yet, hold on\n",
+        "bg sessions:\n  roster.json:  updated 5s ago\n",
+    ],
+)
+def test_anything_not_the_verified_line_is_not_treated_as_down(text: str) -> None:
+    """There is no "is running" branch on purpose. The running form of this human-readable
+    block was never observed, so only the one line that was gets acted on."""
+    assert parse_daemon_status(text).reports_not_running is False
+
+
+def test_a_dead_daemon_makes_background_state_unknown(tmp_path: Path) -> None:
+    """`claude agents --json` keeps listing background sessions after their daemon has
+    gone; without this they read as live agents holding a worktree."""
+    sessions, notes = adapter(
+        tmp_path, runner_returning(load("claude_agents.json"), daemon=DAEMON_DOWN)
+    ).discover(Config(), [])
+    background = [s for s in sessions if s.kind is SessionKind.BACKGROUND]
+    assert background
+    for session in background:
+        assert session.state is SessionState.UNKNOWN
+        assert session.raw_state == "blocked"  # the provider's own word is never lost
+        assert session.pid.provenance is Provenance.UNAVAILABLE
+        assert session.pid.source == SRC_CLAUDE_DAEMON
+    assert any("daemon is not running" in n.message for n in notes)
+    assert any("13.7 days" in n.message for n in notes)
+
+
+def test_a_dead_daemon_does_not_hide_the_sessions(tmp_path: Path) -> None:
+    """A leftover roster entry is information. Dropping it would lose it."""
+    sessions, _ = adapter(
+        tmp_path, runner_returning(load("claude_agents.json"), daemon=DAEMON_DOWN)
+    ).discover(Config(), [])
+    assert len(sessions) == 3
+    assert sum(1 for s in sessions if s.kind is SessionKind.BACKGROUND) == 1
+
+
+def test_a_dead_daemon_leaves_interactive_sessions_alone(tmp_path: Path) -> None:
+    sessions, _ = adapter(
+        tmp_path, runner_returning(load("claude_agents.json"), daemon=DAEMON_DOWN)
+    ).discover(Config(), [])
+    interactive = by_id(sessions)["b7c1d2e3-0000-4000-8000-000000000002"]
+    assert interactive.state is SessionState.IDLE
+    assert interactive.pid.value == 4242
+    assert interactive.pid.source == SRC_CLAUDE_AGENTS_JSON
+
+
+def test_the_daemon_is_not_asked_when_there_is_nothing_to_corroborate(tmp_path: Path) -> None:
+    """One extra subprocess per run is worth paying only when a background session exists."""
+    payload = json.dumps(
+        [
+            {
+                "pid": 4242,
+                "kind": "interactive",
+                "cwd": "/home/dev/repos/widget",
+                "sessionId": "b7c1d2e3-0000-4000-8000-00000000000b",
+                "name": "widget-main",
+                "status": "busy",
+                "startedAt": 1788447878842,
+            }
+        ]
+    )
+    seen: list[tuple[Sequence[str], float]] = []
+    adapter(tmp_path, runner_returning(payload, seen=seen)).discover(Config(), [])
+    assert [list(argv)[1:] for argv, _ in seen] == [["agents", "--json"]]
+
+
+def test_the_daemon_call_uses_the_configured_budget(tmp_path: Path) -> None:
+    seen: list[tuple[Sequence[str], float]] = []
+    adapter(
+        tmp_path, runner_returning(load("claude_agents.json"), daemon=DAEMON_DOWN, seen=seen)
+    ).discover(Config(timeout_s=3.5), [])
+    assert [list(argv)[1:] for argv, _ in seen] == [["agents", "--json"], ["daemon", "status"]]
+    assert {timeout for _, timeout in seen} == {3.5}
+
+
+def test_an_unreadable_daemon_says_so_and_changes_nothing(tmp_path: Path) -> None:
+    def run(argv: Sequence[str], timeout_s: float) -> CommandResult:
+        if "daemon" in argv:
+            return CommandResult(False, "", "claude did not answer within 10s")
+        return CommandResult(True, load("claude_agents.json"))
+
+    sessions, notes = adapter(tmp_path, run).discover(Config(), [])
+    background = [s for s in sessions if s.kind is SessionKind.BACKGROUND]
+    assert background[0].state is SessionState.BLOCKED  # unchanged: we could not tell
+    assert any(
+        "could not be corroborated" in n.message and "did not answer" in n.message for n in notes
+    )
+
+
+def test_unrecognised_daemon_output_is_silent_rather_than_alarming(tmp_path: Path) -> None:
+    """We cannot tell a healthy daemon from a changed output format, and warning on every
+    run of a working machine would be worse than leaving the CLI's answer alone."""
+    sessions, notes = adapter(
+        tmp_path, runner_returning(load("claude_agents.json"), daemon="running (pid 4242)\n")
+    ).discover(Config(), [])
+    background = [s for s in sessions if s.kind is SessionKind.BACKGROUND]
+    assert background[0].state is SessionState.BLOCKED
+    assert not any("daemon" in n.message for n in notes)
+
+
+@pytest.mark.live
+def test_real_daemon_status_parses_or_is_ignored() -> None:
+    """Whatever this machine's daemon says, the parse must not raise and must not invent a
+    running state."""
+    import shutil
+    import subprocess
+
+    exe = shutil.which("claude")
+    if exe is None:
+        pytest.skip("claude is not installed")
+    out = subprocess.run(
+        [exe, "daemon", "status"], capture_output=True, text=True, timeout=30, check=False
+    )
+    status = parse_daemon_status(out.stdout)
+    assert isinstance(status.reports_not_running, bool)
+    assert status.roster_age_s is None or status.roster_age_s >= 0
+
+
+# ------------------------------------------------------- the model, from the transcript
+
+
+def write_transcript(tmp_path: Path, session_id: str, *models: str, padding: int = 0) -> Path:
+    """A transcript whose assistant turns used ``models``, in order."""
+    project = tmp_path / ".claude" / "projects" / "-home-dev-repos-widget"
+    project.mkdir(parents=True, exist_ok=True)
+    lines = []
+    for i, model in enumerate(models):
+        record = {
+            "type": "assistant",
+            "cwd": "/home/dev/repos/widget",
+            "message": {"id": f"msg_{i}", "model": model, "usage": {"input_tokens": 1}},
+        }
+        if padding:
+            record["filler"] = "x" * padding
+        lines.append(json.dumps(record))
+    path = project / f"{session_id}.jsonl"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def only_session(tmp_path: Path, session_id: str, **kw: object):
+    payload = json.dumps(
+        [
+            {
+                "pid": 4242,
+                "kind": "interactive",
+                "cwd": "/home/dev/repos/widget",
+                "sessionId": session_id,
+                "name": "widget-main",
+                "status": "busy",
+                "startedAt": 1788447878842,
+            }
+        ]
+    )
+    sessions, _ = adapter(tmp_path, runner_returning(payload)).discover(Config(), [])
+    return sessions[0]
+
+
+def test_the_model_comes_from_the_most_recent_assistant_turn(tmp_path: Path) -> None:
+    write_transcript(tmp_path, SESSION, "claude-sonnet-5", "claude-opus-5")
+    model = only_session(tmp_path, SESSION).model
+    assert model.value == "claude-opus-5"
+    assert model.provenance is Provenance.PROVIDER_REPORTED
+    assert model.source == SRC_CLAUDE_SESSION_FILE
+
+
+def test_a_session_with_one_model_read_whole_carries_no_caveat(tmp_path: Path) -> None:
+    write_transcript(tmp_path, SESSION, "claude-opus-5", "claude-opus-5")
+    assert only_session(tmp_path, SESSION).model.note is None
+
+
+def test_several_models_in_one_session_are_reported_as_such(tmp_path: Path) -> None:
+    """An Opus session dispatching Sonnet subagents is the normal case, not an edge one."""
+    write_transcript(tmp_path, SESSION, "claude-opus-5", "claude-sonnet-5", "claude-opus-5")
+    model = only_session(tmp_path, SESSION).model
+    assert model.value == "claude-opus-5"
+    assert model.note and "most recent of 2 models" in model.note
+
+
+def test_synthetic_turns_do_not_become_the_model(tmp_path: Path) -> None:
+    """Claude Code writes `<synthetic>` for messages it generated itself. It is not a model."""
+    write_transcript(tmp_path, SESSION, "claude-opus-5", "<synthetic>")
+    model = only_session(tmp_path, SESSION).model
+    assert model.value == "claude-opus-5"
+    assert model.note is None
+
+
+def test_a_bounded_read_says_it_was_bounded(tmp_path: Path) -> None:
+    """One model in the window is not evidence of one model in the session, and silence
+    would let a partial read pass for a complete one."""
+    write_transcript(tmp_path, SESSION, *["claude-opus-5"] * 40, padding=32_768)
+    model = only_session(tmp_path, SESSION).model
+    assert model.value == "claude-opus-5"
+    assert model.note and "only the last" in model.note
+
+
+def test_the_newest_turn_wins_even_in_a_huge_transcript(tmp_path: Path) -> None:
+    write_transcript(
+        tmp_path, SESSION, *(["claude-sonnet-5"] * 40 + ["claude-opus-5"]), padding=32_768
+    )
+    assert only_session(tmp_path, SESSION).model.value == "claude-opus-5"
+
+
+def test_a_partial_trailing_line_does_not_break_the_read(tmp_path: Path) -> None:
+    """A transcript being appended to right now ends mid-record."""
+    path = write_transcript(tmp_path, SESSION, "claude-opus-5")
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write('{"type":"assistant","message":{"model":"claude-son')
+    assert only_session(tmp_path, SESSION).model.value == "claude-opus-5"
+
+
+def test_a_transcript_with_no_model_is_unavailable(tmp_path: Path) -> None:
+    project = tmp_path / ".claude" / "projects" / "-home-dev-repos-widget"
+    project.mkdir(parents=True)
+    (project / f"{SESSION}.jsonl").write_text(
+        json.dumps({"type": "ai-title", "sessionId": SESSION}) + "\n", encoding="utf-8"
+    )
+    model = only_session(tmp_path, SESSION).model
+    assert model.provenance is Provenance.UNAVAILABLE
+    assert model.note and "no assistant turn" in model.note
+
+
+def test_a_session_with_no_transcript_gets_no_model(tmp_path: Path) -> None:
+    """Background sessions write no transcript. There is no default model to fall back to."""
+    sessions, _ = adapter(
+        tmp_path, runner_returning(load("claude_agents.json"), daemon=DAEMON_DOWN)
+    ).discover(Config(), [])
+    for session in sessions:
+        assert session.model.provenance is Provenance.UNAVAILABLE
+        assert session.model.note and "no transcript" in session.model.note
+
+
+def test_model_identification_is_declared_now_that_the_column_is_filled(tmp_path: Path) -> None:
+    caps = adapter(tmp_path, runner_returning("[]")).capabilities()
+    assert caps.model_identification is True
+    assert "most recent assistant turn" in caps.notes

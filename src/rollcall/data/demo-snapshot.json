@@ -130,11 +130,11 @@
         "note": null
       },
       "model": {
-        "value": null,
-        "provenance": "UNAVAILABLE",
-        "source": "claude:agents-json",
-        "observed_at": null,
-        "note": "`claude agents --json` exposes no model id"
+        "value": "claude-sonnet-4-5",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:session-file",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
       },
       "started_at": {
         "value": "2026-09-03T09:14:00+00:00",
@@ -194,11 +194,11 @@
         "note": null
       },
       "model": {
-        "value": null,
-        "provenance": "UNAVAILABLE",
-        "source": "claude:agents-json",
-        "observed_at": null,
-        "note": "`claude agents --json` exposes no model id"
+        "value": "claude-opus-4-5",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:session-file",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": "most recent of 2 models in this session; earlier turns used others"
       },
       "started_at": {
         "value": "2026-09-03T10:02:31+00:00",
@@ -258,11 +258,11 @@
         "note": "background session: no process is attached to it"
       },
       "model": {
-        "value": null,
-        "provenance": "UNAVAILABLE",
-        "source": "claude:agents-json",
-        "observed_at": null,
-        "note": "`claude agents --json` exposes no model id"
+        "value": "claude-sonnet-4-5",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:session-file",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
       },
       "started_at": {
         "value": "2026-09-03T06:00:00+00:00",
@@ -322,11 +322,11 @@
         "note": null
       },
       "model": {
-        "value": null,
-        "provenance": "UNAVAILABLE",
-        "source": "claude:agents-json",
-        "observed_at": null,
-        "note": "`claude agents --json` exposes no model id"
+        "value": "claude-sonnet-4-5",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:session-file",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
       },
       "started_at": {
         "value": "2026-09-03T11:35:09+00:00",
@@ -366,10 +366,10 @@
       "raw_state": null,
       "name": {
         "value": "payments",
-        "provenance": "PROVIDER_REPORTED",
+        "provenance": "ESTIMATED",
         "source": "codex:session-index",
         "observed_at": "2026-09-03T12:00:00+00:00",
-        "note": null
+        "note": "matched to a running process by working directory and start time; the link is an assumption"
       },
       "cwd": {
         "value": "/home/dev/src/payments",
@@ -380,17 +380,17 @@
       },
       "pid": {
         "value": 49220,
-        "provenance": "ESTIMATED",
-        "source": "os:process-tree",
+        "provenance": "OBSERVED",
+        "source": "os:process",
         "observed_at": "2026-09-03T12:00:00+00:00",
-        "note": "matched to a running process by working directory and start time; the link is an assumption"
+        "note": null
       },
       "model": {
-        "value": null,
-        "provenance": "UNAVAILABLE",
-        "source": "codex:session-index",
-        "observed_at": null,
-        "note": "codex session files record a model provider, not a model id"
+        "value": "gpt-5-codex",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "codex:rollout-jsonl",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
       },
       "started_at": {
         "value": "2026-09-03T11:42:00+00:00",
@@ -401,10 +401,10 @@
       },
       "last_activity": {
         "value": "2026-09-03T11:57:20+00:00",
-        "provenance": "PROVIDER_REPORTED",
-        "source": "codex:session-index",
+        "provenance": "ESTIMATED",
+        "source": "codex:rollout-jsonl",
         "observed_at": "2026-09-03T12:00:00+00:00",
-        "note": null
+        "note": "the rollout file's modification time, not a reported timestamp"
       },
       "context_used_tokens": {
         "value": null,
@@ -430,10 +430,10 @@
       "raw_state": null,
       "name": {
         "value": "docs-site",
-        "provenance": "PROVIDER_REPORTED",
+        "provenance": "ESTIMATED",
         "source": "codex:session-index",
         "observed_at": "2026-09-03T12:00:00+00:00",
-        "note": null
+        "note": "matched to a running process by working directory and start time; the link is an assumption"
       },
       "cwd": {
         "value": "/home/dev/src/docs-site",
@@ -444,17 +444,17 @@
       },
       "pid": {
         "value": 49330,
-        "provenance": "ESTIMATED",
-        "source": "os:process-tree",
+        "provenance": "OBSERVED",
+        "source": "os:process",
         "observed_at": "2026-09-03T12:00:00+00:00",
-        "note": "matched to a running process by working directory and start time; the link is an assumption"
+        "note": null
       },
       "model": {
-        "value": null,
-        "provenance": "UNAVAILABLE",
-        "source": "codex:session-index",
-        "observed_at": null,
-        "note": "codex session files record a model provider, not a model id"
+        "value": "gpt-5-codex",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "codex:rollout-jsonl",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
       },
       "started_at": {
         "value": "2026-09-03T10:48:12+00:00",
@@ -465,10 +465,10 @@
       },
       "last_activity": {
         "value": "2026-09-03T11:31:44+00:00",
-        "provenance": "PROVIDER_REPORTED",
-        "source": "codex:session-index",
+        "provenance": "ESTIMATED",
+        "source": "codex:rollout-jsonl",
         "observed_at": "2026-09-03T12:00:00+00:00",
-        "note": null
+        "note": "the rollout file's modification time, not a reported timestamp"
       },
       "context_used_tokens": {
         "value": null,
@@ -1303,24 +1303,24 @@
       "session_discovery": true,
       "process_mapping": true,
       "session_state": true,
-      "model_identification": false,
+      "model_identification": true,
       "context_usage": false,
       "token_usage": true,
       "cost": false,
       "quota": false,
-      "notes": "`claude agents --json` reports session id, kind, cwd, name, start time and a live state, and a pid for interactive sessions only. It exposes no model, no context size and no token counts; token counts come from the session transcripts instead."
+      "notes": "`claude agents --json` reports session id, kind, cwd, name, start time and a live state, and a pid for interactive sessions only. It exposes no model, no context size and no token counts: the model and the token counts are read from the session transcripts instead."
     },
     {
       "provider": "codex",
       "session_discovery": true,
       "process_mapping": true,
       "session_state": false,
-      "model_identification": false,
+      "model_identification": true,
       "context_usage": false,
       "token_usage": true,
       "cost": false,
       "quota": true,
-      "notes": "codex has no command that lists live sessions, so a session is matched to a process by working directory and start time, and every field depending on that link is ESTIMATED. It publishes no live session state and no model id; its rollout files do carry token totals and rate limits."
+      "notes": "codex has no command that lists live sessions, so a session is matched to a process by working directory and start time, and every field depending on that link is ESTIMATED. It publishes no live session state; the model id comes from a turn_context record in the rollout, which also carries token totals and rate limits."
     },
     {
       "provider": "gemini",
@@ -1336,6 +1336,18 @@
     },
     {
       "provider": "copilot",
+      "session_discovery": false,
+      "process_mapping": false,
+      "session_state": false,
+      "model_identification": false,
+      "context_usage": false,
+      "token_usage": false,
+      "cost": false,
+      "quota": false,
+      "notes": "declared unsupported: no local session interface was verified."
+    },
+    {
+      "provider": "opencode",
       "session_discovery": false,
       "process_mapping": false,
       "session_state": false,

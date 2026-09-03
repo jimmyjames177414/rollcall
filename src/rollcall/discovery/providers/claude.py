@@ -24,8 +24,10 @@ Every decode is therefore a candidate, confirmed against the filesystem or label
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
+import re
 from collections.abc import Callable, Iterator, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,9 +39,11 @@ from ...model import (
     ProviderCapabilities,
     Session,
     SessionKind,
+    SessionState,
 )
 from ...provenance import (
     SRC_CLAUDE_AGENTS_JSON,
+    SRC_CLAUDE_DAEMON,
     SRC_CLAUDE_SESSION_FILE,
     Observed,
     estimated,
@@ -53,8 +57,10 @@ from .base import CommandRunner, ProviderAdapter, normalise_state, parse_epoch_m
 __all__ = [
     "CLAUDE_HOME_ENV",
     "ClaudeAdapter",
+    "DaemonStatus",
     "claude_project_roots",
     "claude_root",
+    "parse_daemon_status",
     "project_dir_names",
     "resolve_project_dir",
 ]
@@ -74,6 +80,169 @@ _KIND_MAP = {
     "interactive": SessionKind.INTERACTIVE,
     "background": SessionKind.BACKGROUND,
 }
+
+
+# ----------------------------------------------------------------- background daemon
+
+
+_DAEMON_DOWN_LINE = "not running"
+_ROSTER_AGE = re.compile(r"roster\.json:\s*updated\s+(\d+)s\s+ago", re.IGNORECASE)
+
+
+@dataclasses.dataclass(frozen=True)
+class DaemonStatus:
+    """The two things ``claude daemon status`` states unambiguously, and nothing else.
+
+    Only ``reports_not_running`` drives behaviour, and it is set on an exact match of one
+    verified line. There is deliberately no "is running" case: the running form of that
+    output was never observed, and the whole point of this parse is to avoid inventing a
+    format. Anything unrecognised leaves the adapter behaving exactly as it did before, so
+    a change to the human-readable block degrades to today's behaviour rather than to a
+    wrong claim.
+    """
+
+    reports_not_running: bool = False
+    roster_age_s: int | None = None
+    error: str | None = None
+
+
+def parse_daemon_status(text: str) -> DaemonStatus:
+    """Read the daemon's own verdict out of ``claude daemon status``.
+
+    Verified 2026-09-03: with the daemon down, the first line is exactly ``not running``
+    and the roster line reads ``roster.json:  updated <n>s ago``. Both are matched
+    narrowly; the rest of the block -- socket paths, worker counts, log size -- is
+    human-readable prose and is left alone, because parsing it would be the beginning of
+    this adapter rotting.
+    """
+    first = next((line.strip() for line in text.splitlines() if line.strip()), "")
+    match = _ROSTER_AGE.search(text)
+    return DaemonStatus(
+        reports_not_running=first.lower() == _DAEMON_DOWN_LINE,
+        roster_age_s=int(match.group(1)) if match else None,
+    )
+
+
+_MODEL_TAIL_BYTES = 524_288
+"""How much of a transcript's tail is read to find the model. These files reach tens of
+megabytes -- 23 MB on the machine this was written against -- so the model comes from a
+bounded tail rather than from streaming the whole thing. Reading the last half-megabyte
+costs the same on a 100 KB file and a 100 MB one."""
+
+_SYNTHETIC_MODEL_PREFIX = "<"
+"""Claude Code writes ``<synthetic>`` as the model on messages it generated itself rather
+than from a model turn. Reporting that as the session's model would be wrong, so anything
+in angle brackets is skipped in favour of the most recent real one."""
+
+
+def _tail_models(path: Path, window: int = _MODEL_TAIL_BYTES) -> tuple[str | None, int, int, bool]:
+    """``(most recent model, distinct seen, bytes read, whole file read)`` from a tail.
+
+    Only ``message.model`` is extracted. No prose, tool input or tool output is read out of
+    another agent's conversation, and none of it reaches a Snapshot.
+    """
+    try:
+        with path.open("rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            size = handle.tell()
+            start = max(0, size - window)
+            handle.seek(start)
+            chunk = handle.read()
+    except OSError:
+        return None, 0, 0, False
+
+    lines = chunk.decode("utf-8", errors="replace").splitlines()
+    if start > 0 and lines:
+        lines = lines[1:]  # the window cut a record in half; that fragment is not JSON
+    found: list[str] = []
+    for line in lines:
+        if '"model"' not in line:  # cheap filter: most records carry no model at all
+            continue
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue  # a transcript being appended to right now ends in a partial line
+        if not isinstance(record, dict):
+            continue
+        message = record.get("message")
+        if not isinstance(message, dict):
+            continue
+        model = message.get("model")
+        if isinstance(model, str) and model and not model.startswith(_SYNTHETIC_MODEL_PREFIX):
+            found.append(model)
+    return (found[-1] if found else None), len(set(found)), len(chunk), start == 0
+
+
+def _transcript_mtime(path: Path) -> Observed[datetime]:
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        return unavailable(SRC_CLAUDE_SESSION_FILE, "the session transcript could not be read")
+    return observed(
+        datetime.fromtimestamp(mtime, tz=timezone.utc),
+        SRC_CLAUDE_SESSION_FILE,
+        "modification time of the session transcript, not a provider-reported field",
+    )
+
+
+def _transcript_model(path: Path) -> Observed[str]:
+    """The model on the most recent assistant turn of a session.
+
+    An Opus session dispatching Sonnet subagents writes several models into one transcript,
+    which is the normal case rather than an edge one. The most recent turn is reported and
+    the fact that it varied goes in the note: silently picking one of several and
+    presenting it as *the* model is the kind of quiet flattening this project exists to
+    avoid.
+    """
+    model, distinct, read, complete = _tail_models(path)
+    if model is None:
+        return unavailable(
+            SRC_CLAUDE_SESSION_FILE,
+            "no assistant turn carrying a model in the tail of this session's transcript",
+        )
+    note = None
+    if distinct > 1:
+        note = (
+            f"most recent of {distinct} models in this session; earlier turns used others"
+            f"{'' if complete else f' (from the last {read // 1024} KB of the transcript)'}"
+        )
+    elif not complete:
+        # One model in the window is not evidence of one model in the session. Saying
+        # nothing here would let a bounded read read as a complete one.
+        note = (
+            f"from the most recent assistant turn; only the last {read // 1024} KB of this "
+            "transcript was read, so earlier turns may have used other models"
+        )
+    return reported(model, SRC_CLAUDE_SESSION_FILE, note)
+
+
+def _as_stale_background(session: Session) -> Session:
+    """A background session the daemon does not back.
+
+    The pid is re-issued against ``SRC_CLAUDE_DAEMON`` rather than merely left unavailable:
+    "no pid is reported for background sessions" and "no daemon is running to have one" are
+    different facts, and the second is the one that tells an ownership check this session
+    cannot be a live claimant.
+    """
+    return dataclasses.replace(
+        session,
+        state=SessionState.UNKNOWN,
+        pid=unavailable(
+            SRC_CLAUDE_DAEMON,
+            "background sessions are reported without a pid, and `claude daemon status` "
+            "reports no daemon running, so nothing on this machine backs this session",
+        ),
+    )
+
+
+def _humanise_seconds(seconds: int) -> str:
+    if seconds >= 172_800:
+        return f"{seconds / 86_400:.1f} days"
+    if seconds >= 7_200:
+        return f"{seconds / 3_600:.1f} hours"
+    if seconds >= 120:
+        return f"{seconds // 60} minutes"
+    return f"{seconds}s"
 
 
 # ------------------------------------------------------- project-path decoding (agent 2)
@@ -267,7 +436,7 @@ class ClaudeAdapter(ProviderAdapter):
             session_discovery=discovery,
             process_mapping=discovery,
             session_state=discovery,
-            model_identification=False,
+            model_identification=True,
             context_usage=False,
             token_usage=True,
             cost=False,
@@ -280,9 +449,10 @@ class ClaudeAdapter(ProviderAdapter):
                 "counts. Token counts come from elsewhere: the session transcripts under the "
                 "Claude home carry per-message counters and the usage layer reads them, which "
                 "is why token_usage is True while context_usage is not -- a cumulative token "
-                "count is not a context occupancy. No model is reported per session; the model "
-                "id is in the transcripts and is used to price consumption, but nothing "
-                "surfaces it on the session. Claude Code writes no readable "
+                "count is not a context occupancy. The model is read from the same "
+                "transcripts: the most recent assistant turn, with a note when a session "
+                "used several, as an Opus session dispatching Sonnet subagents does. Claude "
+                "Code writes no readable "
                 "remaining-allowance figure, so quota is False, and it reports no cost, so any "
                 "dollar figure is ESTIMATED from a price table rather than a capability. Last "
                 "activity is the transcript file's modification time."
@@ -346,7 +516,7 @@ class ClaudeAdapter(ProviderAdapter):
             return [], notes
 
         self._cli_ok = True
-        activity = self._transcript_mtimes()
+        transcripts = self._transcript_index()
         sessions: list[Session] = []
         malformed = 0
         pidless = 0
@@ -354,7 +524,7 @@ class ClaudeAdapter(ProviderAdapter):
             if not isinstance(entry, dict):
                 malformed += 1
                 continue
-            session = self._session_from_entry(entry, activity)
+            session = self._session_from_entry(entry, transcripts)
             if session is None:
                 malformed += 1
                 continue
@@ -380,10 +550,79 @@ class ClaudeAdapter(ProviderAdapter):
                     "hold may be reported UNKNOWN rather than owned.",
                 )
             )
+
+        sessions, daemon_notes = self._corroborate_background(exe, config, sessions)
+        notes.extend(daemon_notes)
         return sessions, notes
 
+    def _corroborate_background(
+        self, exe: str, config: Config, sessions: list[Session]
+    ) -> tuple[list[Session], list[CollectionNote]]:
+        """Check background sessions against the daemon that is supposed to be running them.
+
+        ``claude agents --json`` lists background sessions out of a roster file, and it keeps
+        listing them after the daemon that owned them has gone. Verified 2026-09-03: two were
+        reported as live against a roster last written 13.7 days earlier, with no process on
+        the machine behind either. They carry no pid, so the ownership layer cannot
+        liveness-check them the usual way -- but the daemon's own status is a real provider
+        signal, and it costs one extra subprocess only when there is a background session to
+        corroborate.
+
+        Unrecognised output is silent rather than alarming. We cannot tell a healthy daemon
+        from a changed output format, and warning on every run of a working machine would be
+        worse than leaving the sessions exactly as the CLI reported them.
+        """
+        background = [s for s in sessions if s.kind is SessionKind.BACKGROUND]
+        if not background:
+            return sessions, []
+
+        status = self._daemon_status(exe, config.timeout_s)
+        if not status.reports_not_running:
+            if status.error is None:
+                return sessions, []
+            return sessions, [
+                self.note(
+                    "info",
+                    f"{len(background)} background session(s) could not be corroborated "
+                    f"against the daemon ({status.error}); they are reported exactly as "
+                    f"`{self._binary} agents --json` gave them.",
+                )
+            ]
+
+        age = (
+            f", and its worker roster was last updated {_humanise_seconds(status.roster_age_s)} ago"
+            if status.roster_age_s is not None
+            else ""
+        )
+        note = self.note(
+            "limitation",
+            f"`{self._binary} daemon status` reports the background daemon is not running"
+            f"{age}. The {len(background)} background session(s) listed by `{self._binary} "
+            "agents --json` are roster entries with nothing behind them, so the state each "
+            "one reports is stale. It is normalised to UNKNOWN here and the provider's own "
+            "word is kept on raw_state. They are still listed rather than hidden: a leftover "
+            "roster entry is information, and dropping it would lose it.",
+        )
+        return [
+            _as_stale_background(s) if s.kind is SessionKind.BACKGROUND else s for s in sessions
+        ], [note]
+
+    def _daemon_status(self, exe: str, timeout_s: float) -> DaemonStatus:
+        """Ask the daemon how it is, under the same budget as every other provider call.
+
+        ``result.stdout`` is parsed even when the run is reported as failed: the observed
+        command exits 0 while saying "not running", and the message is the signal rather
+        than the exit code.
+        """
+        result = self.runner([exe, "daemon", "status"], timeout_s)
+        if not result.stdout.strip():
+            return DaemonStatus(
+                error=result.error or f"`{self._binary} daemon status` produced no output"
+            )
+        return parse_daemon_status(result.stdout)
+
     def _session_from_entry(
-        self, entry: dict[str, object], activity: dict[str, float]
+        self, entry: dict[str, object], transcripts: dict[str, Path]
     ) -> Session | None:
         session_id = entry.get("sessionId")
         if not isinstance(session_id, str) or not session_id.strip():
@@ -441,16 +680,18 @@ class ClaudeAdapter(ProviderAdapter):
             )
         )
 
-        mtime = activity.get(session_id)
-        last_activity: Observed[datetime] = (
-            observed(
-                datetime.fromtimestamp(mtime, tz=timezone.utc),
-                SRC_CLAUDE_SESSION_FILE,
-                "modification time of the session transcript, not a provider-reported field",
-            )
-            if mtime is not None
-            else unavailable(SRC_CLAUDE_AGENTS_JSON, "no transcript file found for this session id")
+        transcript = transcripts.get(session_id)
+        last_activity: Observed[datetime] = unavailable(
+            SRC_CLAUDE_AGENTS_JSON, "no transcript file found for this session id"
         )
+        model: Observed[str] = unavailable(
+            SRC_CLAUDE_AGENTS_JSON,
+            "`claude agents --json` does not report the model, and this session has no "
+            "transcript to read one from",
+        )
+        if transcript is not None:
+            last_activity = _transcript_mtime(transcript)
+            model = _transcript_model(transcript)
 
         return Session(
             provider=PROVIDER,
@@ -461,9 +702,7 @@ class ClaudeAdapter(ProviderAdapter):
             name=name,
             cwd=cwd,
             pid=pid,
-            model=unavailable(
-                SRC_CLAUDE_AGENTS_JSON, "`claude agents --json` does not report the model"
-            ),
+            model=model,
             started_at=started_at,
             last_activity=last_activity,
             context_used_tokens=unavailable(
@@ -475,14 +714,16 @@ class ClaudeAdapter(ProviderAdapter):
             source=SRC_CLAUDE_AGENTS_JSON,
         )
 
-    def _transcript_mtimes(self) -> dict[str, float]:
-        """``session id -> transcript mtime`` across every project directory.
+    def _transcript_index(self) -> dict[str, Path]:
+        """``session id -> newest transcript path`` across every project directory.
 
-        Directory listings and ``stat`` only: the transcripts themselves are another
-        agent's conversation and are never read here.
+        Built from directory listings alone. The files behind these paths are opened later
+        for exactly two facts -- the modification time, and the model on the most recent
+        assistant turn -- and for nothing else.
         """
         base = self._claude_dir() / _PROJECTS_DIRNAME
-        found: dict[str, float] = {}
+        found: dict[str, Path] = {}
+        newest: dict[str, float] = {}
         try:
             with os.scandir(base) as projects:
                 project_dirs = [entry.path for entry in projects if entry.is_dir()]
@@ -499,8 +740,9 @@ class ClaudeAdapter(ProviderAdapter):
                         except OSError:
                             continue
                         key = entry.name[: -len(".jsonl")]
-                        if mtime > found.get(key, 0.0):
-                            found[key] = mtime
+                        if mtime > newest.get(key, 0.0):
+                            newest[key] = mtime
+                            found[key] = Path(entry.path)
             except OSError:
                 continue
         return found

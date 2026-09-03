@@ -52,7 +52,7 @@ from pathlib import Path
 from ..config import Config
 from ..model import CollectionNote, Session, UsageMetric
 from ..provenance import SRC_CODEX_ROLLOUT, reported, unavailable
-from .attribution import SessionUsage, TokenCounts
+from .attribution import UNKNOWN_MODEL, SessionUsage, TokenCounts
 
 PROVIDER = "codex"
 
@@ -150,7 +150,7 @@ def read_rollout(path: Path, session_id: str) -> tuple[SessionUsage, list[RateLi
     snapshots of a running total rather than increments.
     """
     recorded_cwd: str | None = None
-    model = "unknown"
+    model = UNKNOWN_MODEL
     latest_total: dict[str, object] | None = None
     latest_limits: tuple[dict[str, object], datetime | None] | None = None
     skipped = 0

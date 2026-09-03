@@ -47,6 +47,7 @@ from ...provenance import (
     Observed,
     estimated,
     observed,
+    reported,
     unavailable,
 )
 from ...redact import redact
@@ -74,8 +75,13 @@ _MAX_ROLLOUT_FILES = 400
 a filesystem crawl."""
 
 _MAX_INDEX_LINES = 20_000
-_MAX_FIRST_LINE_BYTES = 1_048_576
+_MAX_LINE_BYTES = 1_048_576
 """A ``session_meta`` line embeds the full system prompt, so it is large but bounded."""
+
+_MAX_META_LINES = 64
+"""How far into a rollout the model is looked for. ``turn_context`` sat at line 7 in every
+file checked on 2026-09-03, roughly 80 KB in because the preceding ``session_meta`` line
+carries the whole system prompt. Sixty-four lines is generous and still bounded."""
 
 _MATCH_WINDOW_S = 120.0
 """How far apart a process start and a session file's own start timestamp may be and still
@@ -90,6 +96,9 @@ class _RolloutMeta:
     started_at: datetime | None
     mtime: float
     path: str
+    model: str | None = None
+    """From ``turn_context.model``. Verified 2026-09-03 to be a real model id (``gpt-5.6-sol``)
+    rather than the ``model_provider`` string ``"openai"`` that ``session_meta`` carries."""
 
 
 # --------------------------------------------------------------------------- file reads
@@ -161,38 +170,61 @@ def _descend_dated(base: Path, *, depth: int) -> list[Path]:
 
 
 def _read_meta(path: Path) -> _RolloutMeta | None:
-    """Parse only the first line of a rollout transcript.
+    """Read the identifying header of a rollout: ``session_meta``, then ``turn_context``.
 
-    The rest of the file is another agent's conversation and is deliberately never read.
+    Bounded to the first few records, and only four fields are taken out of them --
+    ``session_id``, ``cwd``, ``timestamp`` and ``model``. The conversation that follows is
+    another agent's and none of it is extracted or reaches a Snapshot.
     """
+    meta: dict[str, object] | None = None
+    started: datetime | None = None
+    model: str | None = None
     try:
-        with path.open(encoding="utf-8", errors="replace") as handle:
-            first = handle.readline(_MAX_FIRST_LINE_BYTES)
         mtime = path.stat().st_mtime
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            for _ in range(_MAX_META_LINES):
+                line = handle.readline(_MAX_LINE_BYTES)
+                if not line:
+                    break
+                if not line.strip():
+                    continue
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(record, dict):
+                    continue
+                payload = record.get("payload")
+                if not isinstance(payload, dict):
+                    continue
+                kind = record.get("type")
+                if kind == "session_meta" and meta is None:
+                    meta = payload
+                    started = parse_iso8601(payload.get("timestamp")) or parse_iso8601(
+                        record.get("timestamp")
+                    )
+                if model is None:
+                    name = payload.get("model")
+                    if isinstance(name, str) and name:
+                        model = name
+                if meta is not None and model is not None:
+                    break
     except OSError:
         return None
-    if not first.strip():
+
+    if meta is None:
         return None
-    try:
-        record = json.loads(first)
-    except ValueError:
-        return None
-    if not isinstance(record, dict):
-        return None
-    payload = record.get("payload")
-    if not isinstance(payload, dict):
-        return None
-    session_id = payload.get("session_id") or payload.get("id")
+    session_id = meta.get("session_id") or meta.get("id")
     if not isinstance(session_id, str) or not session_id.strip():
         return None
-    cwd = payload.get("cwd")
-    started = parse_iso8601(payload.get("timestamp")) or parse_iso8601(record.get("timestamp"))
+    cwd = meta.get("cwd")
     return _RolloutMeta(
         session_id=session_id.strip(),
         cwd=cwd if isinstance(cwd, str) and cwd else None,
         started_at=started,
         mtime=mtime,
         path=str(path),
+        model=model,
     )
 
 
@@ -267,7 +299,7 @@ class CodexAdapter(ProviderAdapter):
             session_discovery=True,
             process_mapping=True,
             session_state=False,
-            model_identification=False,
+            model_identification=True,
             context_usage=False,
             token_usage=True,
             cost=False,
@@ -277,8 +309,9 @@ class CodexAdapter(ProviderAdapter):
                 "running process by working directory and start time. That link is an "
                 "assumption and every field depending on it is labelled ESTIMATED. Codex "
                 "publishes no live session state, so state is UNKNOWN rather than guessed, and "
-                "its session files record a model provider but surface no model id on the "
-                "session. Its rollout files do carry `total_token_usage`, and `rate_limits` "
+                "the model is read from the `turn_context` record in its rollout file, not from "
+                "the `model_provider` string in `session_meta`, which is only `openai`. Its "
+                "rollout files also carry `total_token_usage`, and `rate_limits` "
                 "for a 5-hour and a weekly window with used_percent and resets_at; the usage "
                 "layer reads both, which is why token_usage and quota are True. The quota "
                 "caveat is on the metric: Codex only writes a rate-limit sample while a "
@@ -370,7 +403,10 @@ class CodexAdapter(ProviderAdapter):
                 ),
                 cwd=cwd,
                 pid=observed(proc.pid, SRC_PROCESS),
-                model=unavailable(SRC_PROCESS, "Codex does not report a model id"),
+                model=unavailable(
+                    SRC_PROCESS,
+                    "no Codex session file matched this process, so no model can be read",
+                ),
                 started_at=started,
                 last_activity=unavailable(
                     SRC_PROCESS, "no Codex session file matched this process"
@@ -401,9 +437,14 @@ class CodexAdapter(ProviderAdapter):
             ),
             cwd=cwd,
             pid=observed(proc.pid, SRC_PROCESS),
-            model=unavailable(
-                SRC_CODEX_ROLLOUT,
-                "the Codex session file records a model provider, not a model id",
+            model=(
+                reported(meta.model, SRC_CODEX_ROLLOUT)
+                if meta.model
+                else unavailable(
+                    SRC_CODEX_ROLLOUT,
+                    "no turn_context record with a model in the header of this session file; "
+                    "session_meta records only a model provider, which is not a model id",
+                )
             ),
             started_at=started,
             last_activity=estimated(

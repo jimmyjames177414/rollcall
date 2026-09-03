@@ -10,8 +10,8 @@ directory on a real machine on **2026-09-03**. Everything else says so.
 
 | Provider | Status | Session list | pid | Live state | Model | Context | Tokens | Cost | Quota |
 |---|---|---|---|---|---|---|---|---|---|
-| **claude** | verified | `claude agents --json` | interactive only | yes | no | no | **yes** | no | no |
-| **codex** | verified | session files + process table | from the process table | **no** | no | no | **yes** | no | **yes** |
+| **claude** | verified | `claude agents --json` | interactive only | yes, and background states are corroborated against `claude daemon status` | **yes** | no | **yes** | no | no |
+| **codex** | verified | session files + process table | from the process table | **no** | **yes** | no | **yes** | no | **yes** |
 | gemini | declared unsupported | – | – | – | – | – | – | – | – |
 | copilot | declared unsupported | – | – | – | – | – | – | – | – |
 | opencode | declared unsupported | – | – | – | – | – | – | – | – |
@@ -37,13 +37,12 @@ dollar figure rollcall shows is `ESTIMATED` from a static, dated price table, wh
 property of rollcall rather than a capability of the provider — and on a machine whose
 models are not in that table the figure is correctly `UNAVAILABLE`.
 
-**`model_identification` is `False` for both, and this one is a genuine understatement.**
-Both providers do record a model id in their session files (`message.model`,
-`turn_context.model`) and the usage layer reads it to price consumption. But nothing
-surfaces a model on a `Session`, so the MODEL column is empty; flipping the flag without
-filling that column would recreate exactly the contradiction the matrix test exists to
-prevent. Populating `Session.model` would mean the discovery layer re-reading transcripts
-the usage layer already streams, so it waits for a shared path rather than a duplicated one.
+**`model_identification` is `True` for both**, and the MODEL column is populated to match.
+Both providers record a real model id in files the adapters already open: `message.model` on
+Claude assistant turns, `turn_context.model` in a Codex rollout — verified 2026-09-03 to be
+`gpt-5.6-sol`, not the `model_provider` string `"openai"` that `session_meta` carries. A
+session with nothing to read from — a background session, or a Codex process that matched no
+session file — reports `UNAVAILABLE` with a note. There is no default model to fall back to.
 
 ## claude
 
@@ -71,8 +70,9 @@ exists to produce. The cost is stated plainly in a `CollectionNote`: a worktree 
 a background session cannot be liveness-checked.
 
 Not exposed **by this command**: model, context size, token counts, cost, quota. The
-scoping matters. Claude Code itself does write per-message token counters into the session
-transcripts, and the usage layer reads them, which is why `token_usage` is `True` while
+scoping matters. Claude Code itself writes both the model and per-message token counters
+into the session transcripts; the adapter reads the model and the usage layer reads the
+counters, which is why `model_identification` and `token_usage` are `True` while
 `context_usage` is not — a cumulative token count for a session is not the same thing as
 how full its context window currently is, and nothing on the machine reports the latter.
 
@@ -92,6 +92,79 @@ things are taken from it, and the transcripts themselves are never read:
    is a file mtime rather than a provider-reported field).
 2. The directory names, decoded back into repository paths for the git layer's zero-config
    root discovery.
+
+### The model, and reading it cheaply
+
+`claude agents --json` does not report a model. The transcripts do, on every `assistant`
+record, and the adapter already opens those files for `last_activity`, so the model is read
+from the same place.
+
+**It is read from a bounded tail, not by streaming the file.** These transcripts reach tens
+of megabytes — 23 MB for one session on the verification machine — and reading the last
+512 KB costs the same on a 100 KB file and a 100 MB one. Only `message.model` is extracted;
+no prose, tool input or tool output is read out of another agent's conversation, and none of
+it reaches a `Snapshot`. A partial trailing line, which is what a transcript being appended
+to right now ends with, is skipped rather than fatal.
+
+Two things about that read are stated rather than glossed:
+
+- **A session routinely uses several models.** An Opus session dispatching Sonnet subagents
+  writes both, which on the verification machine was the norm: one transcript held
+  `claude-opus-5`, `claude-fable-5-1` and `claude-sonnet-4-6`. The most recent turn is
+  reported and the note says how many others appeared, because silently picking one of
+  several and presenting it as *the* model is exactly the flattening this project exists to
+  avoid.
+- **One model in the window is not evidence of one model in the session.** When the tail did
+  not cover the whole transcript, the note says so and gives the size read. Saying nothing
+  would let a bounded read pass for a complete one.
+
+`<synthetic>` is skipped. Claude Code writes it as the model on messages it generated itself
+rather than from a model turn, so the most recent *real* model is reported instead.
+
+### Background sessions and the daemon
+
+**`claude agents --json` lists background sessions after their daemon has died.** Verified
+2026-09-03: two background entries were reported, while `claude daemon status` said
+
+```
+not running
+
+bg sessions:
+  control.sock: unreachable (connect ENOENT ...)
+  bg workers:   0 in roster.json (control unreachable)
+  roster.json:  updated 1180573s ago
+```
+
+That roster was 13.7 days stale and no process on the machine backed either session id.
+Those entries have no pid, so the ownership layer cannot liveness-check them by the usual
+route, and left alone they read as two live agents holding a worktree.
+
+So when a background session is present — and **only** then, because it costs a second
+subprocess — the adapter runs `claude daemon status` under the same `Config.timeout_s`
+budget and reads exactly two things out of it:
+
+| Read | How | Why only this |
+|---|---|---|
+| the daemon is **not** running | first non-empty line equals `not running`, case-insensitively | the one line that was actually observed |
+| roster age | `roster.json:  updated <n>s ago` | numeric and unambiguous |
+
+Everything else in that block — socket paths, worker counts, log size — is human-readable
+prose and is deliberately not parsed. **There is no "is running" branch**: the running form
+of the output was never observed, so the parser can only ever conclude *down* or *could not
+tell*, and only *down* changes anything.
+
+When the daemon is confirmed down, background sessions get `SessionState.UNKNOWN`, keep the
+provider's own word on `raw_state`, and have their pid re-issued as `UNAVAILABLE` against
+`claude:daemon-status` — "no pid is reported for background sessions" and "no daemon is
+running to have one" are different facts, and the second is the one that tells an ownership
+check this cannot be a live claimant. **The sessions are still listed.** A leftover roster
+entry is information; hiding it would lose it.
+
+Two deliberate non-alarms. A daemon call that fails or times out is one `info` note and no
+change to any session. Output that parses but does not match is **silent** — nothing can
+distinguish a healthy daemon from a changed output format, and warning on every run of a
+working machine would be worse than reporting what the CLI said. Both mean a future format
+change degrades to the pre-2026-09-03 behaviour rather than to a wrong claim.
 
 ### Decoding `~/.claude/projects` directory names
 

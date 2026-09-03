@@ -81,33 +81,46 @@ ownership at all -- see below.
 | `UNCLAIMED` | No live process owns this worktree |
 | `UNKNOWN` | Ownership genuinely could not be determined |
 
-### Only a confirmed-live claimant can establish ownership
+### An agent positioned above a worktree never owns it
 
-A claim is an **owner** only when its liveness is confirmed *and* its basis puts the agent
-inside the worktree. Everything else is a **contender**: it prevents a confident answer
-without supplying one. Two shapes fall in that gap, and both were false CRITICALs on a real
-machine before the rule existed.
+Three agents running in one repository root is the ordinary shape of parallel work, and that
+root is an ancestor of every nested worktree. Reading each as an owner turned every nested
+worktree into a "two agents will overwrite each other" warning about worktrees none of them
+had opened -- three false CRITICALs on one real machine.
 
-*An agent positioned above the worktree.* Three agents running in one repository root is
-the ordinary shape of parallel work, and that root is an ancestor of every nested worktree.
-Reading each as an owner turned every nested worktree into a "two agents will overwrite each
-other" warning about worktrees none of them had opened.
+An ancestor claim is a **contender**: it prevents a confident answer without supplying one,
+which is what 0.45 confidence already says. It produces `UNKNOWN`, never `SHARED` and never
+`IDLE`. This costs little in practice: when a session genuinely is in a worktree,
+`claude agents --json` reports that worktree as its `cwd`, which is the strong
+`PROVIDER_REPORTED_CWD` path.
 
-*An unverifiable claim.* A provider keeps listing a background session long after the daemon
-behind it has exited -- verified on a real machine, where two listed sessions were backed by
-no process and a roster file 13 days stale. Being listed is not evidence of life.
+### `SHARED` requires two owners confirmed alive
 
-### `SHARED` requires two confirmed-live owners
+`SHARED` is the one state that asserts a collision between two live agents, and it feeds a
+CRITICAL, so it has to be earned. Where two or more claim a worktree and fewer than two are
+confirmed alive, the answer is `UNKNOWN` naming how many could not be verified -- never one
+of them quietly promoted to owner. This was a real false CRITICAL: two Claude *background*
+sessions with no pid, both in fact dead (daemon not running, control socket unreachable,
+roster file 13.6 days stale, no process behind either id). A provider keeps listing
+background entries long after the daemon behind them has died, so being listed is not
+evidence of life.
 
-`SHARED` feeds a CRITICAL, so it has to be earned. Where two or more claim a worktree and
-fewer than two are confirmed alive, the answer is `UNKNOWN` naming how many could not be
-verified -- never one of them quietly promoted to owner.
+A **single** unverifiable claimant resolves to `UNKNOWN` for the same reason, and is still
+never `UNCLAIMED`: failing to confirm an owner is not the same as confirming there is none.
+
+`UNKNOWN` is a reported answer rather than a hole. The CLI prints *"N worktrees could not be
+attributed to any session"* beside the unclaimed headline, so the user is pointed at it,
+whereas `IDLE` would state that somebody is on it. Naming a dead session's worktree as owned
+also has costs beyond the label: it suppresses `PRUNABLE_WORKTREE`, admits the worktree to
+`FILE_COLLISION` pairing, and raises `STALE_BASE` against an owner that does not exist. The
+claimant is still recorded on the record and named in the explanation, so nothing is lost
+but the assertion.
 
 Resolution order, first match wins:
 
-1. **Two or more confirmed-live owners** → `SHARED`.
-2. **Two or more contenders, fewer than two confirmed live** → `UNKNOWN`.
-3. **Exactly one confirmed-live owner** → `ACTIVE` or `IDLE`.
+1. **Two or more owners confirmed alive** → `SHARED`.
+2. **Two or more contenders, fewer than two confirmed alive** → `UNKNOWN`.
+3. **Exactly one owner confirmed alive** → `ACTIVE` or `IDLE`.
 4. **The worktree exists but git could not be read in it** → `UNKNOWN`.
 5. **A confirmed-dead owner that names a session or pid** → `UNCLAIMED`.
 6. **Any remaining contender** → `UNKNOWN`.
@@ -139,7 +152,7 @@ pid *and* the process creation time to match, via `discovery.is_alive(pid, creat
 | pid is a discovered agent process, creation time differs | `UNCLAIMED`, `owner_alive=False` | The original process exited; the number was reused |
 | pid is not running at all | `UNCLAIMED`, `owner_alive=False` | The flagship case |
 | pid is running but is **not** one of the discovered agent processes | `UNKNOWN` | Ambiguous. Calling it unclaimed risks telling the user to take over live work; calling it active risks hiding an orphan |
-| session reports **no pid** and is not finished | `UNKNOWN`, `owner_alive=None` | Background sessions legitimately have no pid, so this is not death -- the worktree is never `UNCLAIMED` on this evidence. It is not life either: a provider lists background sessions long after their daemon has died |
+| session reports **no pid** and is not finished | `UNKNOWN`, `owner_alive=None` | Background sessions legitimately have no pid, so this is not death and the worktree is never `UNCLAIMED` on this evidence. It is not proof of life either -- a provider lists background sessions long after their daemon has died -- so it cannot establish an owner. The claimant is still recorded |
 | session reports no pid and the provider says it is completed, failed or stopped | `UNCLAIMED`, `owner_alive=False` | The provider has said it is over |
 | `is_alive` itself raised | `UNKNOWN` plus an error note | Never a traceback, never a guess |
 
@@ -158,7 +171,7 @@ Deciding whether a process is "in" a worktree is a string comparison, and the na
 is wrong:
 
 ```python
-"/repo/feature".startswith("/repo/feat")   # True, and completely wrong
+"/repo/feature".startswith("/repo/feat")  # True, and completely wrong
 ```
 
 Treating that as containment attaches an agent to a worktree it has never opened *and*

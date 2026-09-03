@@ -177,43 +177,60 @@ def _decide(worktree: Worktree, claims: list[Claim], *, blind_process_count: int
     Two rules here were written against false positives seen on a real machine, and both
     exist because a wrong CRITICAL is more expensive than a missing one.
 
-    **Only a confirmed-live claimant can establish ownership.** ``counts_as_owner`` is
-    exactly ``alive is True`` on a basis that puts the agent *in* the worktree. Everything
-    else -- an unverifiable claim, an agent positioned above the worktree -- is a
-    ``contender``: it prevents a confident answer without supplying one.
+    **An agent positioned above the worktree never establishes ownership.** Three agents
+    running in one repository root is the ordinary shape of parallel work, and that root is
+    an ancestor of every nested worktree. Reading each as an owner turned every nested
+    worktree into a collision warning about worktrees none of them had opened. An ancestor
+    claim is a ``contender``: it prevents a confident answer without supplying one.
 
-    **Two contenders are not a collision unless both are confirmed alive.** ``SHARED`` feeds
-    a CRITICAL "these agents will overwrite each other", and that warning has to be earned.
-    Where two or more claim a worktree and fewer than two are confirmed alive, the answer is
-    ``UNKNOWN`` naming how many could not be verified -- never one of them picked as owner.
+    **SHARED requires two owners confirmed alive.** ``SHARED`` feeds a CRITICAL "these
+    agents will overwrite each other", and that warning has to be earned. Where two or more
+    claim a worktree and fewer than two are confirmed alive, the answer is ``UNKNOWN`` naming
+    how many could not be verified -- never one of them quietly picked as the owner.
+
+    **An unverifiable claim never establishes ownership either**, even alone. A provider goes
+    on listing a background session long after the daemon behind it has died, so being listed
+    is not evidence of life, and a lone such claim resolves to ``UNKNOWN``. It is still never
+    ``UNCLAIMED``: not confirming an owner is not the same as confirming there is none.
+
+    ``UNKNOWN`` is a reported answer rather than a hole -- the CLI prints "N worktrees could
+    not be attributed to any session" next to the unclaimed headline -- whereas ``IDLE`` would
+    state that somebody is on it. Calling a dead session's worktree owned also suppresses the
+    ``PRUNABLE_WORKTREE`` rule, admits it to ``FILE_COLLISION`` pairing, and raises
+    ``STALE_BASE`` against an owner that does not exist.
     """
     deduped = _dedupe(claims)
     contenders = _strongest([c for c in deduped if c.counts_as_owner or c.blocks_determination])
     owners = [c for c in contenders if c.counts_as_owner]
+    # SHARED's precondition restated where it is used rather than left to be inferred from
+    # the three claim constructors that currently happen to guarantee it.
+    confirmed = [c for c in owners if c.alive is True]
 
-    if len(owners) > 1:
-        primary = owners[0]
+    if len(confirmed) > 1:
+        primary = confirmed[0]
         return _ownership(
             worktree,
             OwnershipState.SHARED,
             primary,
-            competing=tuple(c.label for c in owners[1:]),
+            # ``competing`` is typed as session ids, so it carries the bare id whenever the
+            # claimant has one. A process-only owner has none; its label goes in rather than
+            # dropping the claimant entirely, and the readable form is in the explanation.
+            competing=tuple(c.session_id or c.label for c in confirmed[1:]),
             explanation=(
-                f"{len(owners)} live agents hold this worktree "
-                f"({', '.join(c.label for c in owners)}) and {_basis_phrase(primary)}. "
+                f"{len(confirmed)} live agents hold this worktree "
+                f"({', '.join(c.label for c in confirmed)}) and {_basis_phrase(primary)}. "
                 "Concurrent agents in one working tree overwrite each other's edits."
             ),
         )
 
     if len(contenders) > 1:
         primary = contenders[0]
-        unverified = len(contenders) - len(owners)
+        unverified = len(contenders) - len(confirmed)
         return _ownership(
             worktree,
             OwnershipState.UNKNOWN,
             primary,
-            force_alive=None,
-            competing=tuple(c.label for c in contenders[1:]),
+            unresolved=True,
             explanation=(
                 f"{len(contenders)} agents claim this worktree "
                 f"({', '.join(c.label for c in contenders)}) and {_basis_phrase(primary)}, "
@@ -238,6 +255,7 @@ def _decide(worktree: Worktree, claims: list[Claim], *, blind_process_count: int
             primary,
             explanation=(
                 f"{primary.label} {activity} and {_basis_phrase(primary)}. {primary.detail}"
+                + _caveat(primary)
             ),
         )
 
@@ -277,7 +295,7 @@ def _decide(worktree: Worktree, claims: list[Claim], *, blind_process_count: int
             worktree,
             OwnershipState.UNKNOWN,
             primary,
-            force_alive=None,
+            unresolved=True,
             explanation=(
                 f"Ownership could not be determined for the claim that "
                 f"{_basis_phrase(primary)}. {primary.detail}{_caveat(primary)}"
@@ -350,8 +368,22 @@ def _ownership(
     *,
     competing: tuple[str, ...] = (),
     explanation: str = "",
-    force_alive: bool | None = None,
+    unresolved: bool = False,
 ) -> Ownership:
+    """Build the record.
+
+    ``competing`` is only ever passed on a ``SHARED`` record. The model states that a
+    non-empty ``competing`` implies ``SHARED``, and consumers rely on that: the
+    ``SHARED_WORKTREE`` rule treats competing claims against a live owner as a collision
+    even when the state says otherwise, so populating the field on an ``UNKNOWN`` record
+    raises the CRITICAL this layer just decided *not* to raise. Rival claimants on an
+    unresolved record are named in the explanation instead, where they inform without
+    asserting.
+
+    ``unresolved`` says no owner was established at all, so ``owner_alive`` -- a fact *about
+    the owner* -- has no subject and is left unset rather than borrowed from a claimant that
+    was not accepted as the owner.
+    """
     basis = claim.basis if claim else OwnershipBasis.NONE
     return Ownership(
         worktree_path=worktree.path,
@@ -360,7 +392,7 @@ def _ownership(
         session_id=claim.session_id if claim else None,
         pid=claim.pid if claim else None,
         basis=basis,
-        owner_alive=force_alive if claim is None else claim.alive,
+        owner_alive=None if unresolved or claim is None else claim.alive,
         confidence=BASIS_CONFIDENCE[basis],
         competing=competing,
         explanation=explanation.strip(),

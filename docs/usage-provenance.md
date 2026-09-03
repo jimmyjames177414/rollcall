@@ -215,7 +215,12 @@ ids are knowingly absent, and on a machine running them the cost column is `UNAV
 That is the table working, not failing.
 
 If *any* model contributing to a worktree is unpriced, the whole worktree's cost is
-withheld. A partial sum would be an undercount presented as a total.
+withheld. A partial sum would be an undercount presented as a total. This holds **regardless
+of token count**: a record naming no model at all resolves to no price, so a bucket
+containing one reports `UNAVAILABLE` even if its counters are zero. An earlier version
+skipped zero-token models before the price lookup and so reported an available `~0.00`
+there, which reads as "this cost nothing" rather than "we could not price this". A zero is a
+value, and the two claims are not interchangeable.
 
 Stated limitations: long-context tiers are not modelled; only the 5-minute cache-write
 multiplier is; batch and enterprise pricing are not; and on a subscription plan a
@@ -234,6 +239,7 @@ rough, clearly-labelled figure.
 | `cache_creation_input_tokens` and its `_unattributed` / `_total` | codex | Codex does not report cache writes at all. Emitting `0` would be a fabricated zero next to real counters. |
 | `cost_usd` and its `_unattributed` / `_total` | codex | No OpenAI prices are on file, and a missing priced counter would make any figure an undercount. |
 | `cost_usd` and its `_unattributed` / `_total` | claude | Whenever a contributing model is not in the price table. On a machine running current models this is the normal case. |
+| `cost_usd` and its `_unattributed` / `_total` | any | Whenever a record carried usage but named no model, at any token count. The note says so rather than naming a price gap. |
 
 Not emitted at all, with a `CollectionNote` instead of a metric: consumption for background
 Claude sessions (no transcript), sessions whose transcript or rollout is missing, rollouts

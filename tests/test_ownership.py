@@ -181,9 +181,11 @@ def test_two_live_sessions_in_one_worktree_are_shared(living: dict) -> None:
         ],
     )
     assert ownership.state is OwnershipState.SHARED
-    assert len(ownership.competing) == 1
     assert "2 live agents hold this worktree" in ownership.explanation
     assert "sess-a" in ownership.explanation and "sess-b" in ownership.explanation
+    # ``competing`` is documented as session ids, and consumers index risk subjects by them,
+    # so it carries the bare id rather than the readable label used in the sentence.
+    assert ownership.competing == ("sess-b",)
 
 
 def test_several_agents_in_a_repository_root_are_not_a_collision(living: dict) -> None:
@@ -377,17 +379,22 @@ def test_a_worktree_git_has_lost_can_still_be_unclaimed(living: dict) -> None:
 # --------------------------------------------------------------------- unknown
 
 
-def test_a_session_with_no_pid_is_neither_dead_nor_an_owner(living: dict) -> None:
+def test_a_session_with_no_pid_is_not_treated_as_dead(living: dict) -> None:
     """Background sessions legitimately have no pid. That is not death, and not life either.
 
-    A provider will keep listing a background session long after the daemon behind it has
-    exited -- verified on a real machine, where two listed sessions were backed by no
-    process and a roster file 13 days stale. Being listed is therefore not evidence of life,
-    so the claim cannot establish ownership; but it is not evidence of death either, so the
-    worktree is not reported UNCLAIMED. UNKNOWN is the answer that is actually true.
+    A provider keeps listing a background session long after the daemon behind it has exited
+    -- verified on a real machine, where two listed sessions were backed by no process and a
+    roster file 13.6 days stale. So the claim cannot establish ownership. It is equally not
+    evidence of death, so the worktree is never reported UNCLAIMED on it.
+
+    UNKNOWN is a reported answer rather than a hole: the CLI prints "N worktrees could not be
+    attributed to any session" beside the unclaimed headline, so the user is pointed at it.
+    Calling it IDLE would instead assert somebody is on it, and would suppress
+    PRUNABLE_WORKTREE, admit the worktree to FILE_COLLISION pairing, and raise STALE_BASE
+    against an owner that does not exist.
     """
     ownership, _ = only(
-        [make_worktree("/repo/wt")],
+        [make_worktree("/repo/wt", state=make_working_state(dirty=("a.py",)))],
         [
             make_session(
                 cwd="/repo/wt", pid=None, kind=SessionKind.BACKGROUND, state=SessionState.WORKING
@@ -398,16 +405,19 @@ def test_a_session_with_no_pid_is_neither_dead_nor_an_owner(living: dict) -> Non
     assert ownership.state is OwnershipState.UNKNOWN
     assert ownership.state is not OwnershipState.UNCLAIMED
     assert ownership.owner_alive is None
+    assert ownership.pid is None
     assert ownership.session_id == "sess-1"
     assert "no pid" in ownership.explanation
     assert "not evidence of life" in ownership.explanation
 
 
-def test_two_unverifiable_sessions_are_not_reported_as_a_collision(living: dict) -> None:
-    """Lead case 2. SHARED feeds a CRITICAL, so it requires two *confirmed* live agents.
+def test_two_unverifiable_sessions_are_not_a_collision(living: dict) -> None:
+    """SHARED feeds a CRITICAL, so it requires two agents *confirmed* alive.
 
-    Observed on a real machine: two background sessions with no pid produced a
-    "two agents will overwrite each other" warning, and both were in fact dead.
+    Observed on a real machine: two background sessions with no pid produced a SHARED
+    worktree, and both were in fact dead -- daemon not running, control socket unreachable,
+    roster file 13.6 days stale, no process backing either session id. A provider keeps
+    listing background entries long after the daemon behind them has died.
     """
     ownership, _ = only(
         [make_worktree("/repo/wt")],
@@ -420,7 +430,9 @@ def test_two_unverifiable_sessions_are_not_reported_as_a_collision(living: dict)
     assert ownership.state is OwnershipState.UNKNOWN
     assert ownership.state is not OwnershipState.SHARED
     assert "2 of those claims could not be confirmed as a live owner" in ownership.explanation
-    assert len(ownership.competing) == 1
+    assert "sess-a" in ownership.explanation and "sess-b" in ownership.explanation
+    assert ownership.competing == ()
+    assert ownership.owner_alive is None
 
 
 def test_one_live_and_one_unverifiable_claim_does_not_pick_a_winner(living: dict) -> None:
@@ -653,6 +665,50 @@ def test_every_worktree_gets_exactly_one_auditable_answer(living: dict) -> None:
     assert [o.worktree_path for o in ownerships] == [w.path for w in worktrees]
     assert all(o.explanation for o in ownerships)
     assert all(0.0 <= o.confidence <= 1.0 for o in ownerships)
+
+
+def test_only_a_shared_record_ever_carries_competing_claims(living: dict) -> None:
+    """``model.py``: a non-empty ``competing`` implies SHARED, and consumers rely on it.
+
+    The SHARED_WORKTREE rule treats competing claims against a live owner as a collision
+    even when the state disagrees, so leaving the field populated on an UNKNOWN record
+    raises the exact CRITICAL this layer decided not to raise. Observed live: three
+    ancestor-only worktrees correctly read UNKNOWN and still produced three CRITICALs.
+    """
+    for pid in (1, 2, 3, 4):
+        living[pid] = LIVE_CREATED
+    worktrees = [
+        make_worktree("/repo"),
+        make_worktree("/repo/wt/shared", repo_root="/repo", is_primary=False),
+        make_worktree("/repo/.claude/worktrees/poc", repo_root="/repo", is_primary=False),
+        make_worktree("/repo/wt/quiet", repo_root="/repo", is_primary=False),
+    ]
+    ownerships, _ = correlate_ownership(
+        worktrees,
+        [
+            make_session("sess-a", cwd="/repo/wt/shared", pid=1),
+            make_session("sess-b", cwd="/repo/wt/shared", pid=2),
+            make_session("sess-bg", cwd="/repo/wt/quiet", pid=None, kind=SessionKind.BACKGROUND),
+        ],
+        [
+            make_process(pid=1, cwd="/repo/wt/shared", create_time=LIVE_CREATED),
+            make_process(pid=2, cwd="/repo/wt/shared", create_time=LIVE_CREATED),
+            # Two agents in the repository root: ancestors of every nested worktree, and the
+            # exact shape that produced the false CRITICALs.
+            make_process(pid=3, cwd="/repo", create_time=LIVE_CREATED),
+            make_process(pid=4, cwd="/repo", create_time=LIVE_CREATED),
+        ],
+    )
+    by_path = {o.worktree_path: o for o in ownerships}
+    assert by_path["/repo/wt/shared"].state is OwnershipState.SHARED
+    assert by_path["/repo/wt/shared"].competing != ()
+    assert by_path["/repo/.claude/worktrees/poc"].state is OwnershipState.UNKNOWN
+    for ownership in ownerships:
+        if ownership.state is not OwnershipState.SHARED:
+            assert ownership.competing == (), ownership
+    for ownership in ownerships:
+        if ownership.state is OwnershipState.UNKNOWN:
+            assert ownership.owner_alive is None, ownership
 
 
 def test_nothing_at_all_produces_nothing_at_all() -> None:

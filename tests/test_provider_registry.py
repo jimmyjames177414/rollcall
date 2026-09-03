@@ -314,7 +314,11 @@ def _write_codex_rollout(home: Path) -> None:
     meta["payload"]["id"] = CODEX_SESSION_ID
     meta["payload"]["cwd"] = MACHINE_CWD
     meta["payload"]["timestamp"] = CODEX_STARTED.isoformat().replace("+00:00", "Z")
-    meta["payload"]["model"] = UNPRICED_MODEL
+    turn_context = {
+        "timestamp": CODEX_STARTED.isoformat().replace("+00:00", "Z"),
+        "type": "turn_context",
+        "payload": {"cwd": MACHINE_CWD, "model": UNPRICED_MODEL},
+    }
     token_count = {
         "timestamp": "2026-08-18T22:45:00.000Z",
         "type": "event_msg",
@@ -346,7 +350,10 @@ def _write_codex_rollout(home: Path) -> None:
     folder = home / ".codex" / "sessions" / "2026" / "08" / "18"
     folder.mkdir(parents=True)
     path = folder / f"rollout-2026-08-18T22-42-00-{CODEX_SESSION_ID}.jsonl"
-    path.write_text(json.dumps(meta) + "\n" + json.dumps(token_count) + "\n", encoding="utf-8")
+    path.write_text(
+        "\n".join(json.dumps(r) for r in (meta, turn_context, token_count)) + "\n",
+        encoding="utf-8",
+    )
 
 
 @pytest.fixture

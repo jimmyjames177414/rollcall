@@ -11,6 +11,7 @@ public repository, and it only catches the leaks its author happened to anticipa
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 from pathlib import Path
@@ -20,9 +21,15 @@ import pytest
 
 from rollcall.cli import main
 from rollcall.demo import DEMO_PATH, demo_created_at, load_demo_snapshot
-from rollcall.model import OwnershipState, RiskSeverity, Snapshot
+from rollcall.discovery.providers.registry import build_adapters
+from rollcall.model import OwnershipState, ProviderCapabilities, RiskSeverity, Snapshot
 from rollcall.provenance import Provenance
-from rollcall.render import render_capabilities, render_risks, render_table
+from rollcall.render import (
+    render_capabilities,
+    render_risks,
+    render_sessions,
+    render_table,
+)
 from rollcall.serde import snapshot_from_json, validate_snapshot_json
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "rollcall"
@@ -76,6 +83,30 @@ NEUTRAL_VOCABULARY = frozenset(
         "rewrite",  # session-title words
     }
 )
+# Derived from the dataclass rather than listed, so a capability added to the model is
+# covered by this comparison the day it appears instead of being silently skipped.
+CAPABILITY_FLAGS = tuple(
+    field.name
+    for field in dataclasses.fields(ProviderCapabilities)
+    if field.name not in ("provider", "notes")
+)
+
+
+def shipped_capabilities() -> dict[str, ProviderCapabilities]:
+    """What the real adapters declare, with provider presence pinned.
+
+    ``which`` is injected because the Claude adapter gates session discovery on finding its
+    binary on PATH: left to the machine, this would assert one thing on a developer's box
+    and another in CI. The demo depicts a machine with agents running on it, so the
+    binary-present answer is the one it has to match.
+    """
+    return {c.provider: c for c in (a.capabilities() for a in build_adapters(which=_on_path))}
+
+
+def _on_path(binary: str) -> str:
+    return f"/usr/bin/{binary}"
+
+
 PLACEHOLDER_HOST = "demo-host"
 PLACEHOLDER_USER = "dev"
 
@@ -216,10 +247,55 @@ def test_no_shipped_file_embeds_a_real_home_directory(path: Path) -> None:
         assert found.startswith(PLACEHOLDER_ROOTS), f"{path.name}: {found}"
 
 
+def test_every_shipped_adapter_appears_in_the_demo(demo: Snapshot) -> None:
+    """A provider that ships without a row here would be invisible in the shop window."""
+    assert {c.provider for c in demo.capabilities} == set(shipped_capabilities())
+
+
+@pytest.mark.parametrize("provider", sorted(shipped_capabilities()))
+def test_demo_capabilities_match_the_shipped_adapter(demo: Snapshot, provider: str) -> None:
+    """The fixture duplicates a fact that lives in the adapters, so something has to hold
+    the two together. The demo is the first thing a visitor sees and the source of the
+    README screenshot: a capability it claims that the shipped adapter lacks is the exact
+    thing this project's rules forbid, arrived at by drift rather than by intent.
+
+    Only the flags are compared, not ``notes``: the flags are what renders as a tick and
+    what "advertising a capability" means, while the notes are deliberately shorter here
+    than the adapter's own prose.
+    """
+    expected = shipped_capabilities()[provider]
+    actual = next(c for c in demo.capabilities if c.provider == provider)
+    assert {f: getattr(actual, f) for f in CAPABILITY_FLAGS} == {
+        f: getattr(expected, f) for f in CAPABILITY_FLAGS
+    }
+
+
+def test_a_declared_capability_is_backed_by_data(demo: Snapshot) -> None:
+    """A tick over an empty column is the same contradiction as a cross over a full one."""
+    for capability in demo.capabilities:
+        sessions = [s for s in demo.sessions if s.provider == capability.provider]
+        if not sessions:
+            continue
+        assert any(s.model.is_available for s in sessions) is capability.model_identification
+        assert any(s.context_used_tokens.is_available for s in sessions) is capability.context_usage
+
+        quota = [
+            u
+            for u in demo.usage
+            if u.provider == capability.provider and u.name == "rate_limit_used_percent"
+        ]
+        assert quota, f"{capability.provider} should say something about its allowance"
+        assert any(u.value.is_available for u in quota) is capability.quota
+
+        tokens = [u for u in demo.usage if u.provider == capability.provider and u.unit == "tokens"]
+        assert bool(tokens) is capability.token_usage
+
+
 def test_every_renderer_labels_it(demo: Snapshot) -> None:
     for rendered in (
         render_table(demo, color=False),
         render_table(demo, color=False, wide=True),
+        render_sessions(demo, color=False),
         render_risks(demo, color=False),
         render_capabilities(demo, color=False),
     ):

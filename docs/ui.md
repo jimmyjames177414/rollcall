@@ -22,21 +22,34 @@ different answers and the tool has to be able to say which one it means.
 ## Terminal
 
 ```
-rollcall                # the table
-rollcall --wide         # + ownership basis, model, context, usage
-rollcall risks          # only what needs attention
-rollcall providers      # the capability matrix
-rollcall search <term>
-rollcall --json         # the raw snapshot
-rollcall --demo         # the bundled synthetic snapshot
+rollcall                       # the table: one row per worktree
+rollcall worktrees             # the same view, named
+rollcall sessions              # one row per provider session
+rollcall risks                 # only what needs attention
+rollcall providers             # what each adapter can and cannot do
+rollcall search <term>         # where was I working on X
+rollcall serve                 # the local web UI, 127.0.0.1:8787
+
+rollcall --wide                # + ownership basis, model, context, usage
+rollcall --json                # the raw snapshot
+rollcall --demo                # the bundled synthetic snapshot
+rollcall --no-color            # plain ASCII, no escapes
+rollcall --root PATH           # scan a repository explicitly (repeatable)
+rollcall --no-usage            # skip the usage layer
+rollcall --timeout SECONDS     # budget for provider subprocesses
 ```
 
-`render.py` exposes four functions, each `Snapshot -> str`. Nothing prints, nothing caches,
+Exit code 2 when any finding is CRITICAL or HIGH and 0 otherwise, so a scripted check can
+read the headline from the status code. `--json` always exits 0, and `search` exits 1 when
+nothing matched.
+
+`render.py` exposes five functions, each `Snapshot -> str`. Nothing prints, nothing caches,
 nothing reads the clock, so every view is testable byte-for-byte.
 
 | Function | Used by |
 |---|---|
-| `render_table(snapshot, *, color, wide)` | bare `rollcall`, `rollcall sessions` (`wide=True`) |
+| `render_table(snapshot, *, color, wide)` | bare `rollcall`, `rollcall worktrees`, `rollcall --wide` |
+| `render_sessions(snapshot, *, color)` | `rollcall sessions` |
 | `render_summary(snapshot, *, color)` | counts and the headline, without the table |
 | `render_risks(snapshot, *, color)` | `rollcall risks` |
 | `render_capabilities(snapshot, *, color)` | `rollcall providers` |
@@ -53,10 +66,29 @@ nothing reads the clock, so every view is testable byte-for-byte.
 * **CHANGES** is `clean`, `N files`, or `-`. `-` means git could not be read. A worktree
   whose state is unknown is never reported as clean.
 
-Paths and branches are truncated **from the left** (`…de/worktrees/rate-limit`): the tail is
-the part that identifies them. Every column keeps a two-space gutter, so two full cells
-cannot run together. Width comes from the terminal, defaulting to 100 columns and clamped to
-60-200; `COLUMNS` overrides it, which is also how the tests pin it.
+Every column keeps a two-space gutter, so two full cells cannot run together. Width comes
+from the terminal, defaulting to 100 columns and clamped to 60-200; `COLUMNS` overrides it,
+which is also how the tests pin it.
+
+### Which end a column loses
+
+A column that overflows has to drop one end, and the next person adding one has to make the
+same call:
+
+| Column | Loses | Helper |
+|---|---|---|
+| worktree path, branch, working directory | its **head** -- `…de/worktrees/rate-limit` | `_fit`, `_truncate_left` |
+| session name, provider/kind, pid, state, model | its **tail** -- `ai-agent-real-tim…` | `_fit_right`, `_truncate_right` |
+| usage scope (a worktree path for some metrics, a session id for others) | whichever suits | `_truncate_smart` |
+
+The rule is *what identifies the value*. A path is identified by its tail: `rate-limit`
+says which worktree, `/home/dev/src` does not. A name is identified by its head:
+`ai-agent-real-tim…` is recognisable, `…me-implementation` is not. `_truncate_smart` picks
+between the two by looking for a path separator, for the columns that can hold either.
+
+Worth knowing how this was found: every session name in the test fixtures was short enough
+to fit, so the tests were green while `rollcall sessions` was left-truncating real names on
+a live machine. Fixtures show the shapes someone thought of.
 
 ### Provenance on screen
 
@@ -85,6 +117,33 @@ is used instead. A `UnicodeEncodeError` at print time would take the whole roll 
 it, and Windows consoles report several encodings that differ in exactly this. The
 capability matrix pads on **display width**, so the double-width `✅`/`❌` still line up.
 
+### Sessions
+
+`rollcall sessions` is one row per provider session: provider and kind, session name, the
+provider's own state, pid, model, context and working directory.
+
+```
+    OWNER               SESSION             STATE     PID      MODEL   CTX  WORKING DIRECTORY
+  ! claude/background   nightly docs sweep  working   -        -       -    /home/dev/src/docs-site
+  ● claude/interactive  payments audit      working   49110    -       -    /home/dev/src/payments
+  ○ codex/interactive   payments            unknown   ~49220   -       -    /home/dev/src/payments
+
+  1 session owns no worktree (marked ! above).
+```
+
+The glyph carries the **ownership** fact, because that is the question this view answers:
+`!` for a session holding no worktree, `●` for one holding a worktree and working, `○` for
+one holding a worktree and not. Those `!` rows sort to the top and are counted on the
+closing line, which is printed whether the count is zero or not.
+
+`-` is reserved for what a provider does not expose, so "this session owns no worktree" --
+a fact rollcall established rather than one it failed to get -- is stated in words and
+never as a dash. In the row above, the background session's `-` under PID is the real
+thing: `claude agents --json` reports no pid for a background session, so its owner cannot
+be liveness-checked at all. A `~` before a pid means the session was matched to a process
+by working directory and start time rather than reported, which is how the Codex adapter
+has to work.
+
 ### Notes
 
 `CollectionNote` entries at level `limitation` or `error` are printed under the table.
@@ -109,8 +168,9 @@ could ship, so the banner is asserted in the tests rather than left to good inte
 ## Web UI
 
 ```
-rollcall serve            # http://127.0.0.1:8787
+rollcall serve                          # 127.0.0.1:8787, opens a browser
 rollcall serve --port N --no-open
+rollcall serve --host ::1               # loopback only; anything else is refused
 ```
 
 `create_app(snapshot_provider)` returns a Starlette app with the provider injected, so tests

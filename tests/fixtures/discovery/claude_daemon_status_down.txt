@@ -1,0 +1,8 @@
+not running
+
+bg sessions:
+  sock dir:     /tmp/cc-daemon-1000/eaff2914
+  control.sock: unreachable (connect ENOENT /tmp/cc-daemon-1000/eaff2914/control.sock)
+  bg workers:   0 in roster.json (control unreachable)
+  roster.json:  updated 1180573s ago
+  daemon.log:   18.2KB at /home/dev/.claude/daemon.log

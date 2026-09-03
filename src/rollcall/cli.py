@@ -117,12 +117,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     out = {
         "risks": lambda: render.render_risks(snap, color=color),
         "providers": lambda: render.render_capabilities(snap, color=color),
+        # `sessions` used to render the wide worktree table. A subcommand named for one
+        # entity that prints a different one is a bug, not a shortcut: the question it
+        # answers is "which sessions exist and which own nothing", which the worktree
+        # table cannot show, because a session owning no worktree has no row there.
+        "sessions": lambda: render.render_sessions(snap, color=color),
     }.get(args.command)
 
     if out is not None:
         print(out())
-    elif args.command == "sessions":
-        print(render.render_table(snap, color=color, wide=True))
     else:
         print(render.render_table(snap, color=color, wide=args.wide))
 

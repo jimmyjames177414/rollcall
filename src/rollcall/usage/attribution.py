@@ -37,6 +37,7 @@ from . import pricing
 
 __all__ = [
     "COUNTER_NAMES",
+    "UNKNOWN_MODEL",
     "SessionUsage",
     "TokenCounts",
     "attribute",
@@ -55,6 +56,13 @@ COUNTER_NAMES: tuple[str, ...] = (
 them to something tidier would make it harder to check a number against the source file."""
 
 COST_NAME = "cost_usd"
+
+UNKNOWN_MODEL = "unknown"
+"""Stand-in used by a provider reader when a record carries usage but names no model.
+
+It is a real key in ``by_model`` rather than a dropped record, because the tokens were
+genuinely consumed. It resolves to no price, which makes any bucket containing it
+unpriceable -- that is the intended behaviour, not a gap."""
 
 _UNATTRIBUTED_SUFFIX = "_unattributed"
 _TOTAL_SUFFIX = "_total"
@@ -291,8 +299,11 @@ def _cost_for(
     priced: list[str] = []
     unpriced: list[str] = []
     for model, counts in by_model.items():
-        if counts.total_tokens == 0:
-            continue
+        # Every model present is resolved, including ones with a zero token count. Skipping
+        # those was a real bug: a bucket holding a single unpriceable record reported an
+        # available ~0.00 instead of UNAVAILABLE, because the model was dropped from the
+        # audit before it could be recorded as unpriced. A zero *is* a value, and "this
+        # bucket cost nothing" is a different claim from "we could not price this bucket".
         dollars = pricing.estimate_cost_usd(model, counts.as_dict(), table)
         if dollars is None:
             unpriced.append(model)
@@ -315,6 +326,14 @@ def _emit_cost(
 ) -> UsageMetric:
     dollars, priced, unpriced = _cost_for(by_model, table)
     if dollars is None:
+        named = sorted(set(unpriced) - {UNKNOWN_MODEL})
+        reasons: list[str] = []
+        if named:
+            reasons.append(f"no list price on file for {', '.join(named)}")
+        if UNKNOWN_MODEL in unpriced:
+            reasons.append(
+                "at least one record carried usage but named no model, so it cannot be priced"
+            )
         return _unavailable_metric(
             provider,
             name,
@@ -322,9 +341,8 @@ def _emit_cost(
             scope,
             pricing.PRICE_OVERRIDE_ENV if overridden else "assumption:price-table",
             (
-                f"no list price on file for {', '.join(sorted(set(unpriced)))}; a partial cost "
-                f"would understate the total, so none is reported. Add one via "
-                f"{pricing.PRICE_OVERRIDE_ENV}."
+                f"{'; '.join(reasons)}. A partial cost would understate the total, so none is "
+                f"reported. Add a price via {pricing.PRICE_OVERRIDE_ENV}."
             ),
         )
     return UsageMetric(

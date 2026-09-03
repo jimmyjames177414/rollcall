@@ -41,7 +41,8 @@ something a user could install instead of this project.
 | [PixelPaw-Labs/codex-trace](https://github.com/PixelPaw-Labs/codex-trace) | 96 | 2026-09-02 | Codex session log viewer and live tail | no |
 | [dlupiak/claude-session-dashboard](https://github.com/dlupiak/claude-session-dashboard) | 66 | 2026-09-03 | Parses `~/.claude` JSONL: which agents ran, in what order, context per step | no |
 | [clash-sh/clash](https://github.com/clash-sh/clash) | 63 | 2026-07-17 | Detects merge conflicts **between all worktree pairs** during development | **yes** — guard writes via hooks |
-| [Latencius/agentgrid](https://github.com/Latencius/agentgrid) | — | 2026 | Unified dashboard for Claude Code / Gemini / Codex; assign tasks, track cost | **yes** — orchestrator |
+| [BloopAI/vibe-kanban](https://github.com/BloopAI/vibe-kanban) | **28,000** | 2026-04-24 | The largest project in this space. Kanban board → workspaces → 10+ agents (Claude Code, Codex, Gemini, Copilot, Amp, Cursor, OpenCode, Droid, Qwen). Has *"orphan and expired workspace cleanup"* — for workspaces **it created**. | **yes** — plan on a board, launch workspaces |
+| [Latencius/agentgrid](https://github.com/Latencius/agentgrid) | 1 | 2026-04-01 | Unified dashboard for Claude Code / Gemini / Codex; assign tasks, track cost | **yes** — orchestrator |
 | VS Code Agent Sessions | — | shipping | All agents appear in one Agent Sessions view; delegate and compare | **yes** |
 
 ## 3. Feature comparison
@@ -128,6 +129,27 @@ Supporting differentiators, in descending strength:
 - Not the first to detect an orphaned process, an orphaned worktree, or a merge conflict.
 - Not better than the incumbents at usage tracking. The README will link to them by name.
 
+### The problem got bigger while this was being built
+
+Worktree isolation stopped being a power-user trick in **August 2026**: GitHub Copilot CLI shipped an
+experimental `/worktree` command in its 3 August release train, Meta's Muse Code announcement on 5
+August described parallel subagents, and Claude Code documents a `--worktree` flag with its own docs
+page. Ordinary users are now being handed worktrees by their tools.
+
+The same analysis notes what follows from that, independently of this project:
+
+> "Git provides both a lock (`git worktree lock` with a reason string) and a prune path
+> (`git worktree prune`, plus the `gc.worktreePruneExpire` configuration) — those exist because
+> worktree metadata accumulates."
+>
+> "stale checkouts and their metadata will accumulate indefinitely" without automated pruning wired
+> into cleanup processes.
+> — [digitalapplied.com, *Worktree Isolation Became Table Stakes for Agent CLIs*](https://www.digitalapplied.com/blog/agent-cli-worktree-isolation-parallel-coding-agents)
+
+Three independent sources now describe the same accumulation: Anthropic's docs, that analysis, and
+the 28,000-star orchestrator that ships an `orphan and expired workspace cleanup` flag. All three
+address worktrees the tool itself created. None of them looks at the process table.
+
 ## 6. Features competitors do better
 
 Written down so the README cannot quietly imply otherwise:
@@ -159,6 +181,8 @@ hooks and no configuration.
 | "First to find orphaned agent processes" | Published guides and `claude daemon status` predate this | claude-trace guides |
 | "AgentScope" | 30,569★ Alibaba DAMO project owns the name and agentscope.io | GitHub API, 2026-09-03 |
 | "The only cross-provider agent session tool" | `agent-sessions` covers more providers than we do | jazzyalex/agent-sessions, 841★ |
+| "The first tool to clean up orphaned worktrees" | vibe-kanban ships orphan/expired workspace cleanup, and rollcall deletes nothing at all | BloopAI/vibe-kanban, 28,000★ |
+| "Nobody else supports many agents" | vibe-kanban switches between 10+ coding agents | BloopAI/vibe-kanban |
 | "First to attribute usage per session" | `agent-sessions` does live per-session burn against 5h and weekly windows | jazzyalex/agent-sessions |
 | "Semantic collision detection" | Not implemented in v0.1. Not to be claimed until it is | — |
 | "Orchestrates your agents" | It does not launch, dispatch or control anything | — |
@@ -189,7 +213,19 @@ Reshape:
 - **PROMOTE to flagship:** the ownership join and its derived states, with `UNCLAIMED` (dirty
   worktree, no live owner) as the headline finding.
 
-## 11. Recommended name
+## 11. Final check, after implementation
+
+Re-run 2026-09-03 against the shipped build. Nothing changed the recommendation:
+
+- The name is still free: PyPI `/simple/rollcall/` 404, npm 404, `github.com/jimmyjames177414/rollcall` 404.
+- No competitor's star count moved materially, and no new entrant performs the join.
+- One project was missed in round one and is now the largest in the table: **vibe-kanban, 28,000
+  stars**. It reinforces rather than weakens the position — it is a kanban orchestrator whose
+  cleanup covers the workspaces it created, and it does not read the process table.
+- Did we accidentally build something generic? No, but the *usage* layer would have been, which is
+  why it was cut to attribution-only and the README names four better tools by star count.
+
+## 12. Recommended name
 
 **`rollcall`** — a roll call establishes who is present and, more usefully, who is absent.
 

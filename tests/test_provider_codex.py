@@ -32,6 +32,7 @@ GADGET = "/home/dev/repos/gadget"
 STARTED = datetime(2026, 8, 18, 22, 42, 0, 423000, tzinfo=timezone.utc)
 SESSION_A = "01ab0000-0000-7000-8000-000000000001"
 SESSION_B = "01ab0000-0000-7000-8000-000000000002"
+MODEL = "gpt-5-test-not-in-the-price-table"
 
 
 def codex_home(tmp_path: Path) -> Path:
@@ -47,18 +48,33 @@ def write_rollout(
     cwd: str = WIDGET,
     started: datetime = STARTED,
     day: tuple[str, str, str] = ("2026", "08", "18"),
+    model: str | None = MODEL,
     body: str | None = None,
 ) -> Path:
+    """A rollout header: the ``session_meta`` line, then the ``turn_context`` line that
+    carries the model. ``model=None`` writes a file with no turn_context at all, which is
+    what an older or aborted session looks like."""
     template = json.loads((FIXTURES / "codex_rollout_session_meta.json").read_text())
     template["payload"]["session_id"] = session_id
     template["payload"]["id"] = session_id
     template["payload"]["cwd"] = cwd
     template["payload"]["timestamp"] = started.isoformat().replace("+00:00", "Z")
+    lines = [json.dumps(template)]
+    if model is not None:
+        lines.append(
+            json.dumps(
+                {
+                    "timestamp": started.isoformat().replace("+00:00", "Z"),
+                    "type": "turn_context",
+                    "payload": {"cwd": cwd, "model": model},
+                }
+            )
+        )
     folder = home / "sessions" / day[0] / day[1] / day[2]
     folder.mkdir(parents=True, exist_ok=True)
     stamp = started.strftime("%Y-%m-%dT%H-%M-%S")
     path = folder / f"rollout-{stamp}-{session_id}.jsonl"
-    path.write_text(body if body is not None else json.dumps(template) + "\n", encoding="utf-8")
+    path.write_text(body if body is not None else "\n".join(lines) + "\n", encoding="utf-8")
     return path
 
 
@@ -301,7 +317,6 @@ def test_capabilities_are_not_all_true(tmp_path: Path) -> None:
     assert not any(
         (
             caps.session_state,
-            caps.model_identification,
             caps.context_usage,
             caps.cost,
         )
@@ -325,11 +340,61 @@ def test_the_quota_caveat_is_stated_where_the_capability_is_claimed(tmp_path: Pa
     assert "UNAVAILABLE" in notes
 
 
-def test_model_and_token_fields_are_unavailable(tmp_path: Path) -> None:
+def test_token_fields_are_unavailable(tmp_path: Path) -> None:
     home = codex_home(tmp_path)
     write_rollout(home)
     sessions, _ = CodexAdapter(home=tmp_path).discover(Config(), [codex_process()])
     session = sessions[0]
-    for field in (session.model, session.context_used_tokens, session.context_limit_tokens):
+    for field in (session.context_used_tokens, session.context_limit_tokens):
         assert field.provenance is Provenance.UNAVAILABLE
         assert field.note
+
+
+# --------------------------------------------------------------------------- the model
+
+
+def test_the_model_comes_from_turn_context(tmp_path: Path) -> None:
+    home = codex_home(tmp_path)
+    write_rollout(home)
+    sessions, _ = CodexAdapter(home=tmp_path).discover(Config(), [codex_process()])
+    model = sessions[0].model
+    assert model.value == MODEL
+    assert model.provenance is Provenance.PROVIDER_REPORTED
+
+
+def test_the_model_provider_string_is_not_mistaken_for_a_model(tmp_path: Path) -> None:
+    """`session_meta` records `model_provider: "openai"`, which names a vendor, not a model.
+    Without a turn_context record there is nothing to report."""
+    home = codex_home(tmp_path)
+    path = write_rollout(home, model=None)
+    assert '"model_provider": "openai"' in path.read_text()
+    sessions, _ = CodexAdapter(home=tmp_path).discover(Config(), [codex_process()])
+    model = sessions[0].model
+    assert model.provenance is Provenance.UNAVAILABLE
+    assert model.note and "model provider" in model.note
+
+
+def test_an_unmatched_process_has_no_model(tmp_path: Path) -> None:
+    codex_home(tmp_path)
+    sessions, _ = CodexAdapter(home=tmp_path).discover(Config(), [codex_process()])
+    model = sessions[0].model
+    assert model.provenance is Provenance.UNAVAILABLE
+    assert model.note and "no Codex session file matched" in model.note
+
+
+def test_the_model_is_found_past_the_session_meta_line(tmp_path: Path) -> None:
+    """turn_context sat at line 7 in every real file checked, behind a session_meta line
+    that embeds the whole system prompt."""
+    home = codex_home(tmp_path)
+    path = write_rollout(home)
+    lines = path.read_text().splitlines()
+    filler = [json.dumps({"type": "response_item", "payload": {"content": "x" * 400}})] * 5
+    path.write_text("\n".join([lines[0], *filler, lines[1]]) + "\n", encoding="utf-8")
+    sessions, _ = CodexAdapter(home=tmp_path).discover(Config(), [codex_process()])
+    assert sessions[0].model.value == MODEL
+
+
+def test_model_identification_is_declared(tmp_path: Path) -> None:
+    caps = CodexAdapter(home=tmp_path).capabilities()
+    assert caps.model_identification is True
+    assert "turn_context" in caps.notes

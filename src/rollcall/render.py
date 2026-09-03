@@ -29,11 +29,18 @@ from .model import (
     Risk,
     RiskSeverity,
     Session,
+    SessionState,
     Snapshot,
     Worktree,
 )
 
-__all__ = ["render_capabilities", "render_risks", "render_summary", "render_table"]
+__all__ = [
+    "render_capabilities",
+    "render_risks",
+    "render_sessions",
+    "render_summary",
+    "render_table",
+]
 
 DEFAULT_WIDTH = 100
 MIN_WIDTH = 60
@@ -114,6 +121,10 @@ _STATE_COLOR: dict[OwnershipState, str] = {
     OwnershipState.UNKNOWN: _DIM,
 }
 
+# The states the ownership correlator treats as "doing something". Duplicated rather than
+# imported so this module stays a pure function of a Snapshot and does not depend on gitscan.
+_SESSION_WORKING = frozenset({SessionState.WORKING, SessionState.WAITING_FOR_INPUT})
+
 _SEVERITY_COLOR: dict[RiskSeverity, str] = {
     RiskSeverity.CRITICAL: _RED + _BOLD,
     RiskSeverity.HIGH: _RED,
@@ -152,20 +163,30 @@ def _truncate_left(text: str, width: int, ellipsis: str) -> str:
     return ellipsis[:width] if keep <= 0 else ellipsis + text[-keep:]
 
 
-def _truncate_smart(text: str, width: int, ellipsis: str) -> str:
-    """Paths lose their head, identifiers lose their tail. A session id truncated from the
-    left is unrecognisable; a path truncated from the right is."""
+def _truncate_right(text: str, width: int, ellipsis: str) -> str:
+    """Keep the head. A session name or a provider is identified by how it starts."""
     if _dw(text) <= width:
         return text
-    if "/" in text or "\\" in text:
-        return _truncate_left(text, width, ellipsis)
     keep = width - len(ellipsis)
     return ellipsis[:width] if keep <= 0 else text[:keep] + ellipsis
+
+
+def _truncate_smart(text: str, width: int, ellipsis: str) -> str:
+    """Paths lose their head, identifiers lose their tail. A session name truncated from
+    the left is unrecognisable; a path truncated from the right is."""
+    if "/" in text or "\\" in text:
+        return _truncate_left(text, width, ellipsis)
+    return _truncate_right(text, width, ellipsis)
 
 
 def _fit(text: str, width: int, glyphs: _Glyphs, gutter: int = 2) -> str:
     """Truncate to ``width - gutter`` and pad to ``width`` so two full cells never touch."""
     return _pad(_truncate_left(text, max(1, width - gutter), glyphs.ellipsis), width)
+
+
+def _fit_right(text: str, width: int, glyphs: _Glyphs, gutter: int = 2) -> str:
+    """``_fit`` for a column holding an identifier rather than a path."""
+    return _pad(_truncate_right(text, max(1, width - gutter), glyphs.ellipsis), width)
 
 
 def _wrap(text: str, width: int, indent: str, subsequent: str | None = None) -> list[str]:
@@ -465,8 +486,8 @@ def render_table(snapshot: Snapshot, *, color: bool = True, wide: bool = False) 
         code = _STATE_COLOR.get(row.state, "")
         head = _c(f"{INDENT}{glyph} {_pad(row.state.value, 11)}", code, color=color)
         body = (
-            f"{_fit(row.label, label_w, glyphs)}{_fit(row.owner, 20, glyphs)}"
-            f"{_fit(row.pid, PID_WIDTH, glyphs)}{_fit(row.branch, branch_w, glyphs)}"
+            f"{_fit(row.label, label_w, glyphs)}{_fit_right(row.owner, 20, glyphs)}"
+            f"{_fit_right(row.pid, PID_WIDTH, glyphs)}{_fit(row.branch, branch_w, glyphs)}"
             f"{row.changes}"
         )
         lines.append((head + body).rstrip())
@@ -536,6 +557,95 @@ def render_summary(snapshot: Snapshot, *, color: bool = True) -> str:
     lines.append("")
     lines.extend(_unclaimed_lines(snapshot, color=color))
     lines.extend(_risk_line(snapshot, color=color))
+    notes = _note_lines(snapshot, color=color, width=width)
+    if notes:
+        lines.append("")
+        lines.extend(notes)
+    return "\n".join(lines)
+
+
+def _session_marker(session: Session, *, attached: bool, glyphs: _Glyphs) -> tuple[str, str]:
+    """The glyph carries the ownership fact, because that is the question this view answers.
+    The provider's own word for what the session is doing has its own column."""
+    if not attached:
+        return glyphs.unclaimed, _STATE_COLOR[OwnershipState.UNCLAIMED]
+    if session.state in _SESSION_WORKING:
+        return glyphs.active, _GREEN
+    return glyphs.idle, _CYAN
+
+
+def render_sessions(snapshot: Snapshot, *, color: bool = True) -> str:
+    """One row per provider session: who is running, where, and whether it holds a worktree.
+
+    A session that owns no worktree is the notable one here, so those sort to the top and
+    carry the ``!`` marker. "Owns no worktree" is a known fact, not a missing one, and is
+    never rendered as ``-``: that mark is reserved for what a provider does not expose.
+    """
+    glyphs = _glyphs()
+    width = _width()
+    lines: list[str] = []
+    lines.extend(_banner(snapshot, color=color, glyphs=glyphs, width=width))
+
+    unattached = {s.session_id for s in _unattached_sessions(snapshot)}
+    providers = sorted({s.provider for s in snapshot.sessions})
+    background = _background_sessions(snapshot)
+    total = len(snapshot.sessions)
+
+    parts = [f"{total} session{'' if total == 1 else 's'}"]
+    parts.append(f"{len(providers)} provider{'' if len(providers) == 1 else 's'}")
+    if background:
+        parts.append(f"{background} background")
+    left = INDENT + f" {glyphs.dot} ".join(parts)
+    right = f"rollcall {snapshot.tool_version}"
+    gap = max(1, width - _dw(left) - _dw(right) - len(INDENT))
+    lines.append(_c(left, _BOLD, color=color) + " " * gap + _c(right, _DIM, color=color))
+    lines.append("")
+
+    fixed = len(INDENT) + 2 + 20 + 20 + 10 + 9 + 8 + 5
+    cwd_w = max(18, width - fixed)
+
+    if snapshot.sessions:
+        header = (
+            f"{INDENT}  {_pad('OWNER', 20)}{_pad('SESSION', 20)}{_pad('STATE', 10)}"
+            f"{_pad('PID', 9)}{_pad('MODEL', 8)}{_pad('CTX', 5)}WORKING DIRECTORY"
+        )
+        lines.append(_c(header.rstrip(), _DIM, color=color))
+
+    def sort_key(session: Session) -> tuple[int, str, str]:
+        first = 0 if session.session_id in unattached else 1
+        return (first, session.provider, session.name.value or session.session_id)
+
+    for session in sorted(snapshot.sessions, key=sort_key):
+        glyph, code = _session_marker(
+            session, attached=session.session_id not in unattached, glyphs=glyphs
+        )
+        name = session.name.render() if session.name.is_available else session.session_id
+        state = _pad(_truncate_right(session.state.value, 8, glyphs.ellipsis), 10)
+        row = (
+            _c(f"{INDENT}{glyph} ", code, color=color)
+            + _fit_right(f"{session.provider}/{session.kind.value}", 20, glyphs)
+            + _fit_right(name, 20, glyphs)
+            + state
+            + _fit_right(session.pid.render(), 9, glyphs)
+            + _fit_right(session.model.render(), 8, glyphs)
+            + _fit_right(_context_text(session), 5, glyphs)
+            + _truncate_left(session.cwd.render(), cwd_w, glyphs.ellipsis)
+        )
+        lines.append(row.rstrip())
+
+    if not snapshot.sessions:
+        lines.append(_c(INDENT + "no provider sessions found.", _DIM, color=color))
+
+    lines.append("")
+    count = len(unattached)
+    if count == 1:
+        text = "1 session owns no worktree (marked ! above)."
+    elif count:
+        text = f"{count} sessions own no worktree (marked ! above)."
+    else:
+        text = "0 sessions own no worktree: every one of them maps to a worktree."
+    lines.append(_c(INDENT + text, _YELLOW + _BOLD if count else _GREEN, color=color))
+
     notes = _note_lines(snapshot, color=color, width=width)
     if notes:
         lines.append("")
