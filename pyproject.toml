@@ -49,6 +49,13 @@ rollcall = "rollcall.cli:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/rollcall"]
 
+# The JSON Schema lives at the repo root so contributors and external consumers can find
+# it, but `validate_snapshot_json()` needs it at runtime. Without this the function raises
+# FileNotFoundError from an installed wheel while passing in a source checkout -- a bug
+# that no test run from the repo can see. `serde.schema_path()` looks in `data/` first.
+[tool.hatch.build.targets.wheel.force-include]
+"schemas/snapshot.schema.json" = "rollcall/data/snapshot.schema.json"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [

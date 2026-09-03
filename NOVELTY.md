@@ -1,6 +1,6 @@
 # NOVELTY.md — rollcall (working title: "AgentScope")
 
-Novelty gate completed 2026-09-03, **before any code was written.** Every star count, date and
+Novelty gate completed 2026-09-03, **before any code was written**, and re-run after implementation. Every star count, date and
 quotation below was fetched from the GitHub API, the vendor's own documentation, or observed
 directly on the author's machine on that date. This project was **renamed and substantially
 narrowed** as a result.
@@ -37,6 +37,8 @@ something a user could install instead of this project.
 | [disler/claude-code-hooks-multi-agent-observability](https://github.com/disler/claude-code-hooks-multi-agent-observability) | 1,529 | 2026-02-08 | Real-time agent monitoring via hook events | **yes** — you install hooks |
 | [simple10/agents-observe](https://github.com/simple10/agents-observe) | 666 | 2026-09-02 | Real-time session/multi-agent observability, replay, token stats | no |
 | [nekocode/agent-worktree](https://github.com/nekocode/agent-worktree) | 276 | 2026-08-25 | Create worktree → run agent → merge → clean up | **yes** |
+| [jazzyalex/agent-sessions](https://github.com/jazzyalex/agent-sessions) | 841 | 2026-09-02 | **The closest cross-provider tool.** Browse/search/resume sessions across Codex, Claude Code, Cursor, Gemini, Copilot CLI, OpenCode and more, with live per-session quota burn against 5h/weekly windows. **macOS only; no process table; no git.** | no |
+| [PixelPaw-Labs/codex-trace](https://github.com/PixelPaw-Labs/codex-trace) | 96 | 2026-09-02 | Codex session log viewer and live tail | no |
 | [dlupiak/claude-session-dashboard](https://github.com/dlupiak/claude-session-dashboard) | 66 | 2026-09-03 | Parses `~/.claude` JSONL: which agents ran, in what order, context per step | no |
 | [clash-sh/clash](https://github.com/clash-sh/clash) | 63 | 2026-07-17 | Detects merge conflicts **between all worktree pairs** during development | **yes** — guard writes via hooks |
 | [Latencius/agentgrid](https://github.com/Latencius/agentgrid) | — | 2026 | Unified dashboard for Claude Code / Gemini / Codex; assign tasks, track cost | **yes** — orchestrator |
@@ -102,6 +104,13 @@ that no single-source tool can compute:
 > hand**."
 > — [Claude Code docs, Agent View](https://code.claude.com/docs/en/agent-view)
 
+**The closest competitor's own documentation confirms the gap.** `agent-sessions` covers more
+providers than rollcall will and does per-session burn attribution better. It is macOS-only, it
+does not read the OS process table, and it has no git functionality at all — no repositories,
+branches, worktrees or uncommitted changes. Its setup guidance tells the user to *"Set the terminal
+window title to the repo name"* so sessions can be told apart. That is the correlation rollcall
+computes, performed by hand.
+
 Supporting differentiators, in descending strength:
 
 2. **Per-field provenance.** Every value carries how it was obtained — `PROVIDER_REPORTED`,
@@ -130,6 +139,8 @@ Written down so the README cannot quietly imply otherwise:
 | Claude session UX | Agent View (built in) | Vendor-internal state, and it can dispatch |
 | Transcript replay | agents-observe | Full replay of multi-agent sessions |
 | Worktree lifecycle | treehouse, agent-worktree | Create/merge/clean is out of scope here by design |
+| Cross-provider session browsing and resume | agent-sessions | 12+ providers, full-text transcript search, resume command |
+| Per-session burn attribution | agent-sessions | Live 5h/weekly windows, per-model pricing |
 
 ## 7. What could be uniquely combined
 
@@ -147,6 +158,8 @@ hooks and no configuration.
 | "First to detect worktree conflicts" | clash does pairwise merge simulation | clash-sh/clash |
 | "First to find orphaned agent processes" | Published guides and `claude daemon status` predate this | claude-trace guides |
 | "AgentScope" | 30,569★ Alibaba DAMO project owns the name and agentscope.io | GitHub API, 2026-09-03 |
+| "The only cross-provider agent session tool" | `agent-sessions` covers more providers than we do | jazzyalex/agent-sessions, 841★ |
+| "First to attribute usage per session" | `agent-sessions` does live per-session burn against 5h and weekly windows | jazzyalex/agent-sessions |
 | "Semantic collision detection" | Not implemented in v0.1. Not to be claimed until it is | — |
 | "Orchestrates your agents" | It does not launch, dispatch or control anything | — |
 

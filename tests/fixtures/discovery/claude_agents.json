@@ -1,0 +1,29 @@
+[
+  {
+    "id": "b7c1d2e3",
+    "cwd": "/home/dev/repos/widget",
+    "kind": "background",
+    "startedAt": 1784114831363,
+    "sessionId": "b7c1d2e3-0000-4000-8000-000000000001",
+    "name": "nightly-refactor",
+    "state": "blocked"
+  },
+  {
+    "pid": 4242,
+    "cwd": "/home/dev/repos/widget",
+    "kind": "interactive",
+    "startedAt": 1788447878842,
+    "sessionId": "b7c1d2e3-0000-4000-8000-000000000002",
+    "name": "widget-main",
+    "status": "idle"
+  },
+  {
+    "pid": 4243,
+    "cwd": "/home/dev/repos/gadget/.claude/worktrees/auth",
+    "kind": "interactive",
+    "startedAt": 1788447891453,
+    "sessionId": "b7c1d2e3-0000-4000-8000-000000000003",
+    "name": "gadget-auth",
+    "status": "busy"
+  }
+]

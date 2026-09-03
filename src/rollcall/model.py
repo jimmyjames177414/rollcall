@@ -145,7 +145,14 @@ class AgentProcess:
     """False for helper children (MCP servers, language servers) kept for tree context."""
 
     def to_json(self) -> dict[str, Any]:
-        return dataclasses.asdict(self)
+        # `dataclasses.asdict` keeps `cmdline` a tuple. `json.dumps` happens to serialise a
+        # tuple as an array, so `--json` looked fine, but the dict itself is not JSON: the
+        # schema validator rejected it, and any consumer type-checking the value before
+        # serialising would too. Caught by validating a snapshot from an installed wheel,
+        # which is a check no run from the source tree performs.
+        data: dict[str, Any] = dataclasses.asdict(self)
+        data["cmdline"] = list(self.cmdline)
+        return data
 
 
 @dataclasses.dataclass(frozen=True)

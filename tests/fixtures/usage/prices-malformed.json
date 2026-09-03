@@ -1,0 +1,1 @@
+{"good-model": {"input_per_mtok": 1.0, "output_per_mtok": 2.0}, "bad-model": {"input_per_mtok": "free"}}

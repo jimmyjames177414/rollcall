@@ -98,11 +98,11 @@ $ rollcall
 
   4 agents live · 7 worktrees · 3 repos                          rollcall 0.1.0
 
-  ● ACTIVE     amethyst-next-e0    claude/interactive  pid 3754467   main            clean
-  ● ACTIVE     search-refactor     claude/interactive  pid 3756076   jim/search-v2   3 files
-  ○ IDLE       auth-tests          codex               pid 3783212   jim/auth        clean
-  ! UNCLAIMED  .claude/worktrees/poc-aws-move          jim/poc-aws-account-move     11 files
-  ! UNCLAIMED  .claude/worktrees/poc-guard-fix         jim/poc-destroy-guard         2 files
+  ● ACTIVE     api-gateway-fix     claude/interactive  pid 3754467   main            clean
+  ● ACTIVE     search-refactor     claude/interactive  pid 3756076   feat/search-v2  3 files
+  ○ IDLE       auth-tests          codex               pid 3783212   fix/auth-tests  clean
+  ! UNCLAIMED  .claude/worktrees/billing-retry         fix/billing-retry            11 files
+  ! UNCLAIMED  .claude/worktrees/csv-export            feat/csv-export               2 files
 
   2 worktrees hold uncommitted changes and no live process owns them.
 ```

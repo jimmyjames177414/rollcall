@@ -1,0 +1,171 @@
+# UI
+
+How the terminal view and the local web UI present a `Snapshot`, and the rules neither of
+them is allowed to break. Both are pure consumers: they read a `Snapshot` and never collect
+one themselves.
+
+## The one line that matters
+
+```
+  2 worktrees hold uncommitted changes and no live process owns them.
+```
+
+Everything above it is a nicer `ps`. That line is a fact about the machine no single-source
+tool can produce, and it is **always printed, including when the count is zero**. A
+suppressed line is ambiguous: the reader cannot tell "none" from "not checked". Zero is a
+real and reassuring answer, so it is said out loud.
+
+When some worktrees could not be attributed at all, a second line says so separately.
+`UNKNOWN` is not folded into `UNCLAIMED`: "nobody owns this" and "we could not tell" are
+different answers and the tool has to be able to say which one it means.
+
+## Terminal
+
+```
+rollcall                # the table
+rollcall --wide         # + ownership basis, model, context, usage
+rollcall risks          # only what needs attention
+rollcall providers      # the capability matrix
+rollcall search <term>
+rollcall --json         # the raw snapshot
+rollcall --demo         # the bundled synthetic snapshot
+```
+
+`render.py` exposes four functions, each `Snapshot -> str`. Nothing prints, nothing caches,
+nothing reads the clock, so every view is testable byte-for-byte.
+
+| Function | Used by |
+|---|---|
+| `render_table(snapshot, *, color, wide)` | bare `rollcall`, `rollcall sessions` (`wide=True`) |
+| `render_summary(snapshot, *, color)` | counts and the headline, without the table |
+| `render_risks(snapshot, *, color)` | `rollcall risks` |
+| `render_capabilities(snapshot, *, color)` | `rollcall providers` |
+
+### Columns
+
+`STATE · WORKTREE · OWNER · PID · BRANCH · CHANGES`
+
+* **STATE** carries the glyph and the colour. Rows are sorted so problems surface first:
+  `SHARED`, then dirty `UNCLAIMED`, then clean `UNCLAIMED`, then `UNKNOWN`, then `ACTIVE`,
+  then `IDLE`. A long roll call scrolls; the top of it has to be the part worth reading.
+* **WORKTREE** is the directory name for a primary worktree and the path relative to the
+  repository for the rest, so `.claude/worktrees/rate-limit` stays recognisable.
+* **CHANGES** is `clean`, `N files`, or `-`. `-` means git could not be read. A worktree
+  whose state is unknown is never reported as clean.
+
+Paths and branches are truncated **from the left** (`…de/worktrees/rate-limit`): the tail is
+the part that identifies them. Every column keeps a two-space gutter, so two full cells
+cannot run together. Width comes from the terminal, defaulting to 100 columns and clamped to
+60-200; `COLUMNS` overrides it, which is also how the tests pin it.
+
+### Provenance on screen
+
+Every value goes through `Observed.render()`:
+
+| Provenance | Renders as | Why it looks like that |
+|---|---|---|
+| `PROVIDER_REPORTED`, `OBSERVED`, `DERIVED` | `3` | Someone actually knows this |
+| `ESTIMATED` | `~3` | Computed from a stated assumption, never a plain number |
+| `UNAVAILABLE` | `-` | Not exposed. Never `0`, never blank, never omitted |
+
+`--wide` adds the basis line under each row -- session id, ownership basis and confidence,
+model, context percentage, ahead/behind, repository -- plus the ownership explanation and a
+usage block. The usage block prints the provenance label next to every metric, and an
+`ESTIMATED` or `UNAVAILABLE` value prints its note underneath. That block is the honest
+version of a usage dashboard: it says where each number came from and admits the ones the
+provider does not expose.
+
+### Colour and glyphs
+
+Colour is emitted only when `color=True`; `--no-color` and a non-tty produce clean ASCII.
+
+The glyph set is chosen by **trying to encode it**, not by matching encoding names: if
+`sys.stdout.encoding` cannot represent `●·═…✅❌`, the ASCII set (`*`, `o`, `!`, `#`, `?`)
+is used instead. A `UnicodeEncodeError` at print time would take the whole roll call with
+it, and Windows consoles report several encodings that differ in exactly this. The
+capability matrix pads on **display width**, so the double-width `✅`/`❌` still line up.
+
+### Notes
+
+`CollectionNote` entries at level `limitation` or `error` are printed under the table.
+A "0 agents" result without its explanation is this tool's worst failure mode: under WSL,
+Windows-side agents are not in `/proc` and are invisible, and the note is how the reader
+finds that out. `info` notes are not warnings and stay out of the table.
+
+### Demo
+
+When `snapshot.is_demo` is true, every view opens with
+
+```
+  ════════════════════════════════════════════════
+  DEMO DATA — synthetic, not this machine
+  ════════════════════════════════════════════════
+```
+
+(`-` instead of the em dash in ASCII mode). This is not decoration. A screenshot of
+fabricated agent activity presented as real would be the most dishonest thing this project
+could ship, so the banner is asserted in the tests rather than left to good intentions.
+
+## Web UI
+
+```
+rollcall serve            # http://127.0.0.1:8787
+rollcall serve --port N --no-open
+```
+
+`create_app(snapshot_provider)` returns a Starlette app with the provider injected, so tests
+serve a fixture and never touch the machine. `serve()` binds the socket itself: a busy port
+produces one clear sentence and a suggested `--port`, not a traceback.
+
+| Route | Returns |
+|---|---|
+| `/` | the page |
+| `/app.js`, `/style.css` | the only two assets, both local |
+| `/api/health` | liveness. Does not collect a snapshot |
+| `/api/snapshot` | the snapshot as JSON, re-read per request |
+| `/api/events` | SSE. `?limit=N` bounds the stream, `?interval=S` paces it |
+
+The page itself polls `/api/snapshot`; `/api/events` exists for anything else that wants a
+push. A collector that raises becomes `{"error": "..."}` with a 500 and a message on the
+page, because a partial answer beats a blank screen.
+
+### Guarantees
+
+* **Binds 127.0.0.1 only.** A non-loopback `--host` is refused with a message and rewritten
+  to loopback.
+* **Offline by construction.** No CDN, no font, no analytics, no account, no telemetry, no
+  outbound request of any kind. A test reads the three static files and fails on
+  `http://`, `https://`, `//cdn`, `@import` or `integrity=`.
+* **No build step.** One HTML file, one plain JS file, one stylesheet. No npm, no bundler,
+  no framework. A Python package that needs `node` to render is one most people will not
+  run.
+* **Read-only.** Only `GET` is routed; every other method is a 405.
+* Every response carries `Content-Security-Policy: default-src 'none'` plus `nosniff`,
+  `no-referrer` and `no-store`. The front end builds nodes with `textContent` and never
+  assembles HTML from data: paths, branch names and command lines come from other programs
+  and arrive here as untrusted input.
+
+### Layout
+
+Risks first, then the headline sentence, then worktrees in the same problem-first order as
+the CLI, then sessions, usage, provider capabilities, and finally what the run could not
+see. Clicking a worktree row expands the ownership basis and confidence, whether the owner
+is alive, competing claims, the explanation, the changed files, and any findings that name
+that worktree. Unavailable values render `-` with a muted `not exposed` chip; estimates
+render `~` with an `estimated` chip; hovering either shows the provenance, source and note.
+When `is_demo` is true a yellow banner sticks to the top of the page and the tab title
+becomes `rollcall (demo data)`.
+
+## Search
+
+`search(snapshot, query, *, limit=20)` ranks across session names and ids, repositories,
+branches, worktree paths, changed filenames and risk titles and subjects.
+
+Scoring is deliberately explainable: exact `1.0` > prefix `0.75` > substring `0.5` >
+some-terms-of-many `0.35 × fraction`, with `+0.2` for anything a live session owns. Every
+hit carries `matched_on` ("branch", "changed file", "session name"), so a result the user
+did not expect can be understood rather than guessed at.
+
+**Transcripts are never searched.** Session *titles* are metadata; session *bodies* are the
+user's private conversation and are out of scope. The test for it patches `open` and
+`Path.read_text` to raise, which is the only way to demonstrate that kind of negative.

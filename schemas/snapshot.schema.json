@@ -1,0 +1,295 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jimmyjames177414/rollcall/blob/main/schemas/snapshot.schema.json",
+  "title": "rollcall snapshot",
+  "description": "One complete read of a machine, as produced by Snapshot.to_json(). Hand-written from src/rollcall/model.py; validated by rollcall.serde.validate_snapshot_json, which implements the subset of JSON Schema used here and takes no third-party dependency.",
+  "type": "object",
+  "required": [
+    "version",
+    "created_at",
+    "host",
+    "platform",
+    "tool_version",
+    "is_demo",
+    "collect_ms",
+    "processes",
+    "sessions",
+    "repositories",
+    "worktrees",
+    "ownerships",
+    "usage",
+    "risks",
+    "events",
+    "capabilities",
+    "notes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": "rollcall-snapshot/0.1" },
+    "created_at": { "type": "string" },
+    "host": { "type": "string" },
+    "platform": { "type": "string" },
+    "tool_version": { "type": "string" },
+    "is_demo": { "type": "boolean" },
+    "collect_ms": { "type": "integer", "minimum": 0 },
+    "processes": { "type": "array", "items": { "$ref": "#/$defs/process" } },
+    "sessions": { "type": "array", "items": { "$ref": "#/$defs/session" } },
+    "repositories": { "type": "array", "items": { "$ref": "#/$defs/repository" } },
+    "worktrees": { "type": "array", "items": { "$ref": "#/$defs/worktree" } },
+    "ownerships": { "type": "array", "items": { "$ref": "#/$defs/ownership" } },
+    "usage": { "type": "array", "items": { "$ref": "#/$defs/usage" } },
+    "risks": { "type": "array", "items": { "$ref": "#/$defs/risk" } },
+    "events": { "type": "array", "items": { "$ref": "#/$defs/event" } },
+    "capabilities": { "type": "array", "items": { "$ref": "#/$defs/capabilities" } },
+    "notes": { "type": "array", "items": { "$ref": "#/$defs/note" } }
+  },
+  "$defs": {
+    "observed": {
+      "description": "A value plus how it was obtained. value is null exactly when provenance is UNAVAILABLE; the anyOf below is that invariant, and it is the reason an unavailable metric cannot be shipped as a zero.",
+      "type": "object",
+      "required": ["value", "provenance", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "value": {},
+        "provenance": {
+          "enum": ["PROVIDER_REPORTED", "OBSERVED", "DERIVED", "ESTIMATED", "UNAVAILABLE"]
+        },
+        "source": { "type": "string" },
+        "observed_at": { "type": ["string", "null"] },
+        "note": { "type": ["string", "null"] }
+      },
+      "anyOf": [
+        {
+          "properties": {
+            "provenance": { "const": "UNAVAILABLE" },
+            "value": { "type": "null" }
+          }
+        },
+        {
+          "properties": {
+            "provenance": { "not": { "const": "UNAVAILABLE" } },
+            "value": { "not": { "type": "null" } }
+          }
+        }
+      ]
+    },
+    "nullableObserved": {
+      "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/observed" }]
+    },
+    "stringArray": { "type": "array", "items": { "type": "string" } },
+    "process": {
+      "type": "object",
+      "required": ["pid", "name", "cmdline", "create_time"],
+      "additionalProperties": false,
+      "properties": {
+        "pid": { "type": "integer" },
+        "ppid": { "type": ["integer", "null"] },
+        "name": { "type": "string" },
+        "exe": { "type": ["string", "null"] },
+        "cmdline": { "$ref": "#/$defs/stringArray" },
+        "cwd": { "type": ["string", "null"] },
+        "create_time": { "type": "number" },
+        "tty": { "type": ["string", "null"] },
+        "username": { "type": ["string", "null"] },
+        "provider_hint": { "type": ["string", "null"] },
+        "is_agent_root": { "type": "boolean" }
+      }
+    },
+    "session": {
+      "type": "object",
+      "required": [
+        "provider",
+        "session_id",
+        "kind",
+        "state",
+        "name",
+        "cwd",
+        "pid",
+        "model",
+        "started_at",
+        "last_activity",
+        "context_used_tokens",
+        "context_limit_tokens"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "type": "string" },
+        "session_id": { "type": "string" },
+        "kind": { "enum": ["interactive", "background", "unknown"] },
+        "state": {
+          "enum": [
+            "working",
+            "waiting_for_input",
+            "idle",
+            "blocked",
+            "completed",
+            "failed",
+            "stopped",
+            "unknown"
+          ]
+        },
+        "raw_state": { "type": ["string", "null"] },
+        "name": { "$ref": "#/$defs/observed" },
+        "cwd": { "$ref": "#/$defs/observed" },
+        "pid": { "$ref": "#/$defs/observed" },
+        "model": { "$ref": "#/$defs/observed" },
+        "started_at": { "$ref": "#/$defs/observed" },
+        "last_activity": { "$ref": "#/$defs/observed" },
+        "context_used_tokens": { "$ref": "#/$defs/observed" },
+        "context_limit_tokens": { "$ref": "#/$defs/observed" },
+        "source": { "type": "string" }
+      }
+    },
+    "repository": {
+      "type": "object",
+      "required": ["root", "name", "default_branch"],
+      "additionalProperties": false,
+      "properties": {
+        "root": { "type": "string" },
+        "name": { "type": "string" },
+        "default_branch": { "$ref": "#/$defs/observed" },
+        "remotes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/stringArray" }
+        }
+      }
+    },
+    "workingState": {
+      "type": "object",
+      "required": ["dirty_files", "staged_files", "untracked_files"],
+      "additionalProperties": false,
+      "properties": {
+        "dirty_files": { "$ref": "#/$defs/stringArray" },
+        "staged_files": { "$ref": "#/$defs/stringArray" },
+        "untracked_files": { "$ref": "#/$defs/stringArray" },
+        "ahead": { "$ref": "#/$defs/nullableObserved" },
+        "behind": { "$ref": "#/$defs/nullableObserved" },
+        "base_branch": { "$ref": "#/$defs/nullableObserved" },
+        "last_commit_at": { "$ref": "#/$defs/nullableObserved" },
+        "error": { "type": ["string", "null"] }
+      }
+    },
+    "worktree": {
+      "type": "object",
+      "required": ["path", "repo_root", "branch", "head", "is_primary", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string" },
+        "repo_root": { "type": "string" },
+        "branch": { "$ref": "#/$defs/observed" },
+        "head": { "$ref": "#/$defs/observed" },
+        "is_primary": { "type": "boolean" },
+        "is_detached": { "type": "boolean" },
+        "is_locked": { "type": "boolean" },
+        "is_prunable": { "type": "boolean" },
+        "exists_on_disk": { "type": "boolean" },
+        "state": { "$ref": "#/$defs/workingState" }
+      }
+    },
+    "ownership": {
+      "type": "object",
+      "required": ["worktree_path", "state", "basis", "confidence"],
+      "additionalProperties": false,
+      "properties": {
+        "worktree_path": { "type": "string" },
+        "state": { "enum": ["ACTIVE", "IDLE", "UNCLAIMED", "SHARED", "UNKNOWN"] },
+        "provider": { "type": ["string", "null"] },
+        "session_id": { "type": ["string", "null"] },
+        "pid": { "type": ["integer", "null"] },
+        "basis": {
+          "enum": [
+            "provider_reported_cwd",
+            "process_cwd",
+            "process_cwd_ancestor",
+            "path_convention",
+            "none"
+          ]
+        },
+        "owner_alive": { "type": ["boolean", "null"] },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "competing": { "$ref": "#/$defs/stringArray" },
+        "explanation": { "type": "string" }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "required": ["provider", "name", "value", "unit", "window"],
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "type": "string" },
+        "name": { "type": "string" },
+        "value": { "$ref": "#/$defs/observed" },
+        "unit": { "type": "string" },
+        "window": { "enum": ["session", "5h", "daily", "weekly", "billing", "lifetime"] },
+        "resets_at": { "$ref": "#/$defs/nullableObserved" },
+        "scope": { "type": ["string", "null"] },
+        "account": { "type": ["string", "null"] }
+      }
+    },
+    "risk": {
+      "type": "object",
+      "required": ["kind", "severity", "title", "explanation", "subjects"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "kind": {
+          "enum": [
+            "shared_worktree",
+            "dirty_unclaimed",
+            "file_collision",
+            "stale_base",
+            "abandoned_branch",
+            "prunable_worktree",
+            "high_context",
+            "quota_pressure"
+          ]
+        },
+        "severity": { "enum": ["CRITICAL", "HIGH", "MEDIUM", "INFO"] },
+        "title": { "type": "string" },
+        "explanation": { "type": "string" },
+        "subjects": { "$ref": "#/$defs/stringArray" },
+        "evidence": { "$ref": "#/$defs/stringArray" },
+        "suggested_action": { "type": ["string", "null"] }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": ["at", "kind", "subject"],
+      "additionalProperties": false,
+      "properties": {
+        "at": { "type": "string" },
+        "kind": { "type": "string" },
+        "subject": { "type": "string" },
+        "detail": { "type": "string" },
+        "source": { "type": "string" }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "required": ["provider"],
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "type": "string" },
+        "session_discovery": { "type": "boolean" },
+        "process_mapping": { "type": "boolean" },
+        "session_state": { "type": "boolean" },
+        "model_identification": { "type": "boolean" },
+        "context_usage": { "type": "boolean" },
+        "token_usage": { "type": "boolean" },
+        "cost": { "type": "boolean" },
+        "quota": { "type": "boolean" },
+        "notes": { "type": "string" }
+      }
+    },
+    "note": {
+      "type": "object",
+      "required": ["level", "scope", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "level": { "enum": ["info", "limitation", "error"] },
+        "scope": { "type": "string" },
+        "message": { "type": "string" }
+      }
+    }
+  }
+}

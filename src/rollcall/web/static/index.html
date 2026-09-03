@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>rollcall</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div id="demo-banner" class="demo" hidden>DEMO DATA — synthetic, not this machine</div>
+
+    <header class="top">
+      <div class="brand">
+        <h1>rollcall</h1>
+        <p class="tagline">Who owns this work, and are they still alive?</p>
+      </div>
+      <div class="meta">
+        <div id="counts" class="counts">reading…</div>
+        <div class="controls">
+          <span id="stamp" class="muted"></span>
+          <label class="auto"><input type="checkbox" id="auto" checked /> auto-refresh</label>
+          <button id="refresh" type="button">Refresh</button>
+        </div>
+      </div>
+    </header>
+
+    <p id="headline" class="headline"></p>
+    <p id="error" class="error" hidden></p>
+
+    <main>
+      <section id="risks-section" hidden>
+        <h2>Needs attention</h2>
+        <div id="risks"></div>
+      </section>
+
+      <section>
+        <h2>Worktrees</h2>
+        <p class="hint">Click a row for the ownership basis, the evidence behind it, and the changed files.</p>
+        <table id="worktrees">
+          <thead>
+            <tr>
+              <th>State</th>
+              <th>Worktree</th>
+              <th>Owner</th>
+              <th>PID</th>
+              <th>Branch</th>
+              <th>Changes</th>
+              <th>Ahead/behind</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>Sessions</h2>
+        <table id="sessions">
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Session</th>
+              <th>Kind</th>
+              <th>State</th>
+              <th>PID</th>
+              <th>Model</th>
+              <th>Context</th>
+              <th>Working directory</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section id="usage-section" hidden>
+        <h2>Usage</h2>
+        <p class="hint">Attributed to the graph. Other tools track usage better; this only says what this workload cost and where the number came from.</p>
+        <table id="usage">
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Metric</th>
+              <th>Value</th>
+              <th>Window</th>
+              <th>Attributed to</th>
+              <th>Provenance</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section id="providers-section" hidden>
+        <h2>Provider adapters</h2>
+        <p class="hint">What each adapter can and cannot do. Adapters with nothing enabled are listed on purpose: a declared absence is an answer.</p>
+        <table id="providers">
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Sessions</th>
+              <th>Process</th>
+              <th>State</th>
+              <th>Model</th>
+              <th>Context</th>
+              <th>Tokens</th>
+              <th>Cost</th>
+              <th>Quota</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <ul id="provider-notes" class="notes"></ul>
+      </section>
+
+      <section id="notes-section" hidden>
+        <h2>What this run could not see</h2>
+        <ul id="notes" class="notes"></ul>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+        Served from 127.0.0.1 only. No outbound request, no account, no telemetry, no build step.
+        rollcall reads; it never writes to a repository and never deletes anyone's work.
+      </p>
+      <p class="muted">
+        A value shown as <code>-</code> is one the provider does not expose. A value shown with
+        <code>~</code> is estimated from a stated assumption, not reported.
+      </p>
+    </footer>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

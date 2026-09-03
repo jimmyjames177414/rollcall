@@ -1,0 +1,20 @@
+[
+  {
+    "kind": "interactive",
+    "cwd": "/home/dev/repos/widget",
+    "pid": 9,
+    "name": "entry-with-no-session-id",
+    "status": "idle"
+  },
+  "this entry is a bare string",
+  { "sessionId": "   ", "kind": "interactive" },
+  {
+    "sessionId": "b7c1d2e3-0000-4000-8000-000000000009",
+    "kind": "telepathic",
+    "startedAt": "yesterday",
+    "status": "ruminating",
+    "cwd": null,
+    "name": null,
+    "pid": 0
+  }
+]

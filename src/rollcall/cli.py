@@ -63,8 +63,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     color = sys.stdout.isatty() and not args.no_color
 
+    # An explicit --root means "look here", not "look here as well as everywhere you can
+    # find". Leaving the discovery sources on made --root useless for scoping: a live
+    # dogfood run asked for three directories and scanned thirteen repositories, because
+    # every agent's working directory was still being added behind the flag.
+    explicit = bool(args.root)
     cfg = Config(
         roots=tuple(args.root),
+        scan_cwd=not explicit,
+        scan_process_cwds=not explicit,
+        scan_provider_history=not explicit,
         include_usage=not args.no_usage,
         timeout_s=args.timeout,
         demo=args.demo,

@@ -1,0 +1,1367 @@
+{
+  "version": "rollcall-snapshot/0.1",
+  "created_at": "2026-09-03T12:00:00+00:00",
+  "host": "demo-host",
+  "platform": "linux-x86_64",
+  "tool_version": "0.1.0",
+  "is_demo": true,
+  "collect_ms": 148,
+  "processes": [
+    {
+      "pid": 48213,
+      "ppid": 48200,
+      "name": "claude",
+      "exe": "/usr/local/bin/claude",
+      "cmdline": [
+        "claude"
+      ],
+      "cwd": "/home/dev/src/web-api",
+      "create_time": 1780051200.0,
+      "tty": "/dev/pts/3",
+      "username": "dev",
+      "provider_hint": "claude",
+      "is_agent_root": true
+    },
+    {
+      "pid": 48990,
+      "ppid": 48200,
+      "name": "claude",
+      "exe": "/usr/local/bin/claude",
+      "cmdline": [
+        "claude",
+        "--resume"
+      ],
+      "cwd": "/home/dev/src/web-api/.claude/worktrees/search-v2",
+      "create_time": 1780052880.0,
+      "tty": "/dev/pts/5",
+      "username": "dev",
+      "provider_hint": "claude",
+      "is_agent_root": true
+    },
+    {
+      "pid": 49110,
+      "ppid": 49100,
+      "name": "claude",
+      "exe": "/usr/local/bin/claude",
+      "cmdline": [
+        "claude"
+      ],
+      "cwd": "/home/dev/src/payments",
+      "create_time": 1780054500.0,
+      "tty": "/dev/pts/7",
+      "username": "dev",
+      "provider_hint": "claude",
+      "is_agent_root": true
+    },
+    {
+      "pid": 49220,
+      "ppid": 49200,
+      "name": "codex",
+      "exe": "/usr/local/bin/codex",
+      "cmdline": [
+        "codex",
+        "app-server"
+      ],
+      "cwd": "/home/dev/src/payments",
+      "create_time": 1780054920.0,
+      "tty": "/dev/pts/9",
+      "username": "dev",
+      "provider_hint": "codex",
+      "is_agent_root": true
+    },
+    {
+      "pid": 49330,
+      "ppid": 49300,
+      "name": "codex",
+      "exe": "/usr/local/bin/codex",
+      "cmdline": [
+        "codex"
+      ],
+      "cwd": "/home/dev/src/docs-site",
+      "create_time": 1780055400.0,
+      "tty": "/dev/pts/11",
+      "username": "dev",
+      "provider_hint": "codex",
+      "is_agent_root": true
+    },
+    {
+      "pid": 49341,
+      "ppid": 49330,
+      "name": "node",
+      "exe": "/usr/bin/node",
+      "cmdline": [
+        "node",
+        "mcp-server-git"
+      ],
+      "cwd": "/home/dev/src/docs-site",
+      "create_time": 1780055402.0,
+      "tty": null,
+      "username": "dev",
+      "provider_hint": "codex",
+      "is_agent_root": false
+    }
+  ],
+  "sessions": [
+    {
+      "provider": "claude",
+      "session_id": "sess-4f1c9a",
+      "kind": "interactive",
+      "state": "working",
+      "raw_state": "working",
+      "name": {
+        "value": "web-api main",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "cwd": {
+        "value": "/home/dev/src/web-api",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "pid": {
+        "value": 48213,
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "model": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "claude:agents-json",
+        "observed_at": null,
+        "note": "`claude agents --json` exposes no model id"
+      },
+      "started_at": {
+        "value": "2026-09-03T09:14:00+00:00",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "last_activity": {
+        "value": "2026-09-03T11:58:12+00:00",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "context_used_tokens": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "claude:agents-json",
+        "observed_at": null,
+        "note": "`claude agents --json` exposes no context size"
+      },
+      "context_limit_tokens": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "claude:agents-json",
+        "observed_at": null,
+        "note": null
+      },
+      "source": "claude:agents-json"
+    },
+    {
+      "provider": "claude",
+      "session_id": "sess-77b2e0",
+      "kind": "interactive",
+      "state": "working",
+      "raw_state": "working",
+      "name": {
+        "value": "search-v2 rewrite",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "cwd": {
+        "value": "/home/dev/src/web-api/.claude/worktrees/search-v2",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "pid": {
+        "value": 48990,
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "model": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "claude:agents-json",
+        "observed_at": null,
+        "note": "`claude agents --json` exposes no model id"
+      },
+      "started_at": {
+        "value": "2026-09-03T10:02:31+00:00",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "last_activity": {
+        "value": "2026-09-03T11:59:41+00:00",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "context_used_tokens": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "claude:agents-json",
+        "observed_at": null,
+        "note": "`claude agents --json` exposes no context size"
+      },
+      "context_limit_tokens": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "claude:agents-json",
+        "observed_at": null,
+        "note": null
+      },
+      "source": "claude:agents-json"
+    },
+    {
+      "provider": "claude",
+      "session_id": "sess-0c31d8",
+      "kind": "background",
+      "state": "working",
+      "raw_state": "working",
+      "name": {
+        "value": "nightly docs sweep",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "cwd": {
+        "value": "/home/dev/src/docs-site",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "pid": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "claude:agents-json",
+        "observed_at": null,
+        "note": "background session: no process is attached to it"
+      },
+      "model": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "claude:agents-json",
+        "observed_at": null,
+        "note": "`claude agents --json` exposes no model id"
+      },
+      "started_at": {
+        "value": "2026-09-03T06:00:00+00:00",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "last_activity": {
+        "value": "2026-09-03T11:52:03+00:00",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "context_used_tokens": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "claude:agents-json",
+        "observed_at": null,
+        "note": "`claude agents --json` exposes no context size"
+      },
+      "context_limit_tokens": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "claude:agents-json",
+        "observed_at": null,
+        "note": null
+      },
+      "source": "claude:agents-json"
+    },
+    {
+      "provider": "claude",
+      "session_id": "sess-91aa4d",
+      "kind": "interactive",
+      "state": "working",
+      "raw_state": "working",
+      "name": {
+        "value": "payments audit",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "cwd": {
+        "value": "/home/dev/src/payments",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "pid": {
+        "value": 49110,
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "model": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "claude:agents-json",
+        "observed_at": null,
+        "note": "`claude agents --json` exposes no model id"
+      },
+      "started_at": {
+        "value": "2026-09-03T11:35:09+00:00",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "last_activity": {
+        "value": "2026-09-03T11:59:58+00:00",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "claude:agents-json",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "context_used_tokens": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "claude:agents-json",
+        "observed_at": null,
+        "note": "`claude agents --json` exposes no context size"
+      },
+      "context_limit_tokens": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "claude:agents-json",
+        "observed_at": null,
+        "note": null
+      },
+      "source": "claude:agents-json"
+    },
+    {
+      "provider": "codex",
+      "session_id": "019a2f6c-8d41-7c02-b3ee-5d1907c4a2f0",
+      "kind": "interactive",
+      "state": "unknown",
+      "raw_state": null,
+      "name": {
+        "value": "payments",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "codex:session-index",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "cwd": {
+        "value": "/home/dev/src/payments",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "codex:session-index",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "pid": {
+        "value": 49220,
+        "provenance": "ESTIMATED",
+        "source": "os:process-tree",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": "matched to a running process by working directory and start time; the link is an assumption"
+      },
+      "model": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "codex:session-index",
+        "observed_at": null,
+        "note": "codex session files record a model provider, not a model id"
+      },
+      "started_at": {
+        "value": "2026-09-03T11:42:00+00:00",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "codex:session-index",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "last_activity": {
+        "value": "2026-09-03T11:57:20+00:00",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "codex:session-index",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "context_used_tokens": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "codex:session-index",
+        "observed_at": null,
+        "note": "codex does not expose context usage"
+      },
+      "context_limit_tokens": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "codex:session-index",
+        "observed_at": null,
+        "note": null
+      },
+      "source": "codex:session-index"
+    },
+    {
+      "provider": "codex",
+      "session_id": "019a3d81-2b77-7f10-9c45-6e0b18d5c331",
+      "kind": "interactive",
+      "state": "unknown",
+      "raw_state": null,
+      "name": {
+        "value": "docs-site",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "codex:session-index",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "cwd": {
+        "value": "/home/dev/src/docs-site",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "codex:session-index",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "pid": {
+        "value": 49330,
+        "provenance": "ESTIMATED",
+        "source": "os:process-tree",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": "matched to a running process by working directory and start time; the link is an assumption"
+      },
+      "model": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "codex:session-index",
+        "observed_at": null,
+        "note": "codex session files record a model provider, not a model id"
+      },
+      "started_at": {
+        "value": "2026-09-03T10:48:12+00:00",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "codex:session-index",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "last_activity": {
+        "value": "2026-09-03T11:31:44+00:00",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "codex:session-index",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "context_used_tokens": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "codex:session-index",
+        "observed_at": null,
+        "note": "codex does not expose context usage"
+      },
+      "context_limit_tokens": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "codex:session-index",
+        "observed_at": null,
+        "note": null
+      },
+      "source": "codex:session-index"
+    }
+  ],
+  "repositories": [
+    {
+      "root": "/home/dev/src/web-api",
+      "name": "web-api",
+      "default_branch": {
+        "value": "main",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "remotes": [
+        [
+          "origin",
+          "git@git.example.invalid:dev/web-api.git"
+        ]
+      ]
+    },
+    {
+      "root": "/home/dev/src/payments",
+      "name": "payments",
+      "default_branch": {
+        "value": "main",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "remotes": [
+        [
+          "origin",
+          "git@git.example.invalid:dev/payments.git"
+        ]
+      ]
+    },
+    {
+      "root": "/home/dev/src/docs-site",
+      "name": "docs-site",
+      "default_branch": {
+        "value": "main",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "remotes": [
+        [
+          "origin",
+          "git@git.example.invalid:dev/docs-site.git"
+        ]
+      ]
+    }
+  ],
+  "worktrees": [
+    {
+      "path": "/home/dev/src/web-api",
+      "repo_root": "/home/dev/src/web-api",
+      "branch": {
+        "value": "main",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "head": {
+        "value": "3f2a91c4d5e60718293a4b5c6d7e8f9012345678",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "is_primary": true,
+      "is_detached": false,
+      "is_locked": false,
+      "is_prunable": false,
+      "exists_on_disk": true,
+      "state": {
+        "dirty_files": [
+          "src/api/routes.ts"
+        ],
+        "staged_files": [],
+        "untracked_files": [],
+        "ahead": {
+          "value": 0,
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "behind": {
+          "value": 0,
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "base_branch": {
+          "value": "main",
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "last_commit_at": {
+          "value": "2026-09-03T11:41:02+00:00",
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "error": null
+      }
+    },
+    {
+      "path": "/home/dev/src/web-api/.claude/worktrees/search-v2",
+      "repo_root": "/home/dev/src/web-api",
+      "branch": {
+        "value": "feat/search-v2",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "head": {
+        "value": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "is_primary": false,
+      "is_detached": false,
+      "is_locked": false,
+      "is_prunable": false,
+      "exists_on_disk": true,
+      "state": {
+        "dirty_files": [
+          "src/api/routes.ts",
+          "src/api/search.ts"
+        ],
+        "staged_files": [],
+        "untracked_files": [
+          "notes/search-plan.md"
+        ],
+        "ahead": {
+          "value": 3,
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "behind": {
+          "value": 1,
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "base_branch": {
+          "value": "main",
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "last_commit_at": {
+          "value": "2026-09-03T11:49:55+00:00",
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "error": null
+      }
+    },
+    {
+      "path": "/home/dev/src/web-api/.claude/worktrees/rate-limit",
+      "repo_root": "/home/dev/src/web-api",
+      "branch": {
+        "value": "feat/rate-limit",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "head": {
+        "value": "b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f80",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "is_primary": false,
+      "is_detached": false,
+      "is_locked": false,
+      "is_prunable": false,
+      "exists_on_disk": true,
+      "state": {
+        "dirty_files": [
+          "src/api/limiter.ts",
+          "src/api/routes.ts",
+          "src/config/limits.ts",
+          "src/middleware/throttle.ts",
+          "tests/limiter.test.ts",
+          "tests/throttle.test.ts",
+          "package.json"
+        ],
+        "staged_files": [
+          "docs/rate-limits.md",
+          "migrations/003_limits.sql"
+        ],
+        "untracked_files": [
+          "scratch/bench.ts",
+          "scratch/results.csv"
+        ],
+        "ahead": {
+          "value": 1,
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "behind": {
+          "value": 6,
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "base_branch": {
+          "value": "main",
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "last_commit_at": {
+          "value": "2026-09-01T18:22:40+00:00",
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "error": null
+      }
+    },
+    {
+      "path": "/home/dev/src/web-api/.claude/worktrees/old-import",
+      "repo_root": "/home/dev/src/web-api",
+      "branch": {
+        "value": "feat/old-import",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "head": {
+        "value": "c0d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "is_primary": false,
+      "is_detached": false,
+      "is_locked": false,
+      "is_prunable": true,
+      "exists_on_disk": false,
+      "state": {
+        "dirty_files": [],
+        "staged_files": [],
+        "untracked_files": [],
+        "ahead": null,
+        "behind": null,
+        "base_branch": null,
+        "last_commit_at": null,
+        "error": "directory is gone; git still lists the worktree"
+      }
+    },
+    {
+      "path": "/home/dev/src/payments",
+      "repo_root": "/home/dev/src/payments",
+      "branch": {
+        "value": "main",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "head": {
+        "value": "d4e5f60718293a4b5c6d7e8f9012345678abcdef",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "is_primary": true,
+      "is_detached": false,
+      "is_locked": false,
+      "is_prunable": false,
+      "exists_on_disk": true,
+      "state": {
+        "dirty_files": [],
+        "staged_files": [],
+        "untracked_files": [],
+        "ahead": {
+          "value": 0,
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "behind": {
+          "value": 0,
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "base_branch": {
+          "value": "main",
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "last_commit_at": {
+          "value": "2026-09-03T09:02:11+00:00",
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "error": null
+      }
+    },
+    {
+      "path": "/home/dev/src/payments/.worktrees/ledger-fix",
+      "repo_root": "/home/dev/src/payments",
+      "branch": {
+        "value": "fix/ledger-rounding",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "head": {
+        "value": "e5f60718293a4b5c6d7e8f9012345678abcdef01",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "is_primary": false,
+      "is_detached": false,
+      "is_locked": false,
+      "is_prunable": false,
+      "exists_on_disk": true,
+      "state": {
+        "dirty_files": [
+          "ledger/round.py",
+          "tests/test_round.py"
+        ],
+        "staged_files": [],
+        "untracked_files": [],
+        "ahead": {
+          "value": 2,
+          "provenance": "ESTIMATED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": "no upstream is configured; counted against origin/main instead"
+        },
+        "behind": {
+          "value": 14,
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "base_branch": {
+          "value": "main",
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "last_commit_at": {
+          "value": "2026-09-02T16:07:33+00:00",
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "error": null
+      }
+    },
+    {
+      "path": "/home/dev/src/docs-site",
+      "repo_root": "/home/dev/src/docs-site",
+      "branch": {
+        "value": "main",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "head": {
+        "value": "f60718293a4b5c6d7e8f9012345678abcdef0123",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "is_primary": true,
+      "is_detached": false,
+      "is_locked": false,
+      "is_prunable": false,
+      "exists_on_disk": true,
+      "state": {
+        "dirty_files": [],
+        "staged_files": [],
+        "untracked_files": [],
+        "ahead": {
+          "value": 0,
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "behind": {
+          "value": 0,
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "base_branch": {
+          "value": "main",
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "last_commit_at": {
+          "value": "2026-09-03T10:44:19+00:00",
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "error": null
+      }
+    },
+    {
+      "path": "/home/dev/src/docs-site/.worktrees/redesign",
+      "repo_root": "/home/dev/src/docs-site",
+      "branch": {
+        "value": "feat/redesign",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "head": {
+        "value": "0718293a4b5c6d7e8f9012345678abcdef012345",
+        "provenance": "OBSERVED",
+        "source": "git",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "is_primary": false,
+      "is_detached": false,
+      "is_locked": false,
+      "is_prunable": false,
+      "exists_on_disk": true,
+      "state": {
+        "dirty_files": [],
+        "staged_files": [],
+        "untracked_files": [],
+        "ahead": {
+          "value": 4,
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "behind": {
+          "value": 23,
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "base_branch": {
+          "value": "main",
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "last_commit_at": {
+          "value": "2026-08-21T14:03:58+00:00",
+          "provenance": "OBSERVED",
+          "source": "git",
+          "observed_at": "2026-09-03T12:00:00+00:00",
+          "note": null
+        },
+        "error": null
+      }
+    }
+  ],
+  "ownerships": [
+    {
+      "worktree_path": "/home/dev/src/web-api",
+      "state": "ACTIVE",
+      "provider": "claude",
+      "session_id": "sess-4f1c9a",
+      "pid": 48213,
+      "basis": "provider_reported_cwd",
+      "owner_alive": true,
+      "confidence": 0.95,
+      "competing": [],
+      "explanation": "claude reported this directory for sess-4f1c9a; pid 48213 is alive and its start time matches."
+    },
+    {
+      "worktree_path": "/home/dev/src/web-api/.claude/worktrees/search-v2",
+      "state": "ACTIVE",
+      "provider": "claude",
+      "session_id": "sess-77b2e0",
+      "pid": 48990,
+      "basis": "provider_reported_cwd",
+      "owner_alive": true,
+      "confidence": 0.95,
+      "competing": [],
+      "explanation": "claude reported this directory for sess-77b2e0; pid 48990 is alive and its start time matches."
+    },
+    {
+      "worktree_path": "/home/dev/src/web-api/.claude/worktrees/rate-limit",
+      "state": "UNCLAIMED",
+      "provider": null,
+      "session_id": null,
+      "pid": null,
+      "basis": "path_convention",
+      "owner_alive": false,
+      "confidence": 0.25,
+      "competing": [],
+      "explanation": "the path matches .claude/worktrees/<name>, but no live process has it as a working directory. The session that created it is gone."
+    },
+    {
+      "worktree_path": "/home/dev/src/web-api/.claude/worktrees/old-import",
+      "state": "UNCLAIMED",
+      "provider": null,
+      "session_id": null,
+      "pid": null,
+      "basis": "none",
+      "owner_alive": null,
+      "confidence": 0.0,
+      "competing": [],
+      "explanation": "git still lists this worktree; the directory is not on disk, so no ownership can be established either way."
+    },
+    {
+      "worktree_path": "/home/dev/src/payments",
+      "state": "SHARED",
+      "provider": "claude",
+      "session_id": "sess-91aa4d",
+      "pid": 49110,
+      "basis": "process_cwd",
+      "owner_alive": true,
+      "confidence": 0.85,
+      "competing": [
+        "019a2f6c-8d41-7c02-b3ee-5d1907c4a2f0"
+      ],
+      "explanation": "two live sessions have this worktree as their working directory: sess-91aa4d (claude, pid 49110) and a codex session (pid 49220)."
+    },
+    {
+      "worktree_path": "/home/dev/src/payments/.worktrees/ledger-fix",
+      "state": "UNKNOWN",
+      "provider": null,
+      "session_id": null,
+      "pid": null,
+      "basis": "none",
+      "owner_alive": null,
+      "confidence": 0.0,
+      "competing": [],
+      "explanation": "the working directory of one candidate process could not be read (permission denied), so no claim is asserted."
+    },
+    {
+      "worktree_path": "/home/dev/src/docs-site",
+      "state": "IDLE",
+      "provider": "codex",
+      "session_id": "019a3d81-2b77-7f10-9c45-6e0b18d5c331",
+      "pid": 49330,
+      "basis": "process_cwd",
+      "owner_alive": true,
+      "confidence": 0.85,
+      "competing": [],
+      "explanation": "pid 49330 is alive with this directory as its cwd; the session has no provider-reported state, so it is not claimed to be working."
+    },
+    {
+      "worktree_path": "/home/dev/src/docs-site/.worktrees/redesign",
+      "state": "UNCLAIMED",
+      "provider": null,
+      "session_id": null,
+      "pid": null,
+      "basis": "none",
+      "owner_alive": false,
+      "confidence": 0.0,
+      "competing": [],
+      "explanation": "no live process has this directory as a working directory."
+    }
+  ],
+  "usage": [
+    {
+      "provider": "claude",
+      "name": "input_tokens",
+      "value": {
+        "value": 1284400.0,
+        "provenance": "DERIVED",
+        "source": "usage:attribution",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": "summed from the session transcripts attributed to this worktree"
+      },
+      "unit": "tokens",
+      "window": "session",
+      "resets_at": null,
+      "scope": "/home/dev/src/web-api/.claude/worktrees/search-v2",
+      "account": null
+    },
+    {
+      "provider": "claude",
+      "name": "output_tokens",
+      "value": {
+        "value": 96120.0,
+        "provenance": "DERIVED",
+        "source": "usage:attribution",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": "summed from the session transcripts attributed to this worktree"
+      },
+      "unit": "tokens",
+      "window": "session",
+      "resets_at": null,
+      "scope": "/home/dev/src/web-api/.claude/worktrees/search-v2",
+      "account": null
+    },
+    {
+      "provider": "claude",
+      "name": "cost_usd",
+      "value": {
+        "value": 4.12,
+        "provenance": "ESTIMATED",
+        "source": "assumption:price-table",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": "list prices applied to reported token counts; not a billed figure"
+      },
+      "unit": "usd",
+      "window": "session",
+      "resets_at": null,
+      "scope": "/home/dev/src/web-api/.claude/worktrees/search-v2",
+      "account": null
+    },
+    {
+      "provider": "claude",
+      "name": "rate_limit_used_percent",
+      "value": {
+        "value": null,
+        "provenance": "UNAVAILABLE",
+        "source": "claude:session-file",
+        "observed_at": null,
+        "note": "claude exposes no allowance figure; the window is listed so that 'not reported' reads differently from silence"
+      },
+      "unit": "percent",
+      "window": "5h",
+      "resets_at": null,
+      "scope": null,
+      "account": null
+    },
+    {
+      "provider": "codex",
+      "name": "total_tokens",
+      "value": {
+        "value": 412880.0,
+        "provenance": "ESTIMATED",
+        "source": "usage:attribution",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": "codex sessions are matched to processes by working directory and start time, so everything attributed through that link is an assumption"
+      },
+      "unit": "tokens",
+      "window": "session",
+      "resets_at": null,
+      "scope": "/home/dev/src/payments",
+      "account": null
+    },
+    {
+      "provider": "codex",
+      "name": "rate_limit_used_percent",
+      "value": {
+        "value": 64.0,
+        "provenance": "PROVIDER_REPORTED",
+        "source": "codex:rollout-jsonl",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": "sampled when the session last wrote a rollout entry, not now"
+      },
+      "unit": "percent",
+      "window": "weekly",
+      "resets_at": {
+        "value": "2026-09-08T00:00:00+00:00",
+        "provenance": "PROVIDER_REPORTED",
+        "source": "codex:rollout-jsonl",
+        "observed_at": "2026-09-03T12:00:00+00:00",
+        "note": null
+      },
+      "scope": null,
+      "account": "personal"
+    }
+  ],
+  "risks": [
+    {
+      "id": "shared_worktree:/home/dev/src/payments",
+      "kind": "shared_worktree",
+      "severity": "CRITICAL",
+      "title": "Two live sessions are working in one worktree",
+      "explanation": "sess-91aa4d (claude) and a codex session both have /home/dev/src/payments as their working directory. Whichever commits second will be working from a tree the other changed.",
+      "subjects": [
+        "/home/dev/src/payments"
+      ],
+      "evidence": [
+        "sess-91aa4d claude pid 49110 cwd=/home/dev/src/payments",
+        "019a2f6c-8d41-7c02-b3ee-5d1907c4a2f0 codex pid 49220 cwd=/home/dev/src/payments"
+      ],
+      "suggested_action": "Move one of the two sessions into its own worktree before either commits."
+    },
+    {
+      "id": "dirty_unclaimed:/home/dev/src/web-api/.claude/worktrees/rate-limit",
+      "kind": "dirty_unclaimed",
+      "severity": "HIGH",
+      "title": "11 uncommitted changes with no live owner",
+      "explanation": "This worktree holds uncommitted work and no live process owns it.",
+      "subjects": [
+        "/home/dev/src/web-api/.claude/worktrees/rate-limit"
+      ],
+      "evidence": [
+        "7 modified, 2 staged, 2 untracked",
+        "no live process has this path as a working directory",
+        "last commit 2026-09-01T18:22:40+00:00"
+      ],
+      "suggested_action": "Review the changes, then commit or discard them. rollcall never deletes anything."
+    },
+    {
+      "id": "file_collision:/home/dev/src/web-api|/home/dev/src/web-api/.claude/worktrees/search-v2",
+      "kind": "file_collision",
+      "severity": "HIGH",
+      "title": "src/api/routes.ts is modified in two live worktrees",
+      "explanation": "The same file is uncommitted in two worktrees that both have a live owner. A merge conflict is likely.",
+      "subjects": [
+        "/home/dev/src/web-api",
+        "/home/dev/src/web-api/.claude/worktrees/search-v2"
+      ],
+      "evidence": [
+        "src/api/routes.ts modified in /home/dev/src/web-api (sess-4f1c9a)",
+        "src/api/routes.ts modified in the search-v2 worktree (sess-77b2e0)"
+      ],
+      "suggested_action": "Decide which session owns that file before both commit."
+    },
+    {
+      "id": "stale_base:/home/dev/src/payments/.worktrees/ledger-fix",
+      "kind": "stale_base",
+      "severity": "MEDIUM",
+      "title": "fix/ledger-rounding is 14 commits behind main",
+      "explanation": "The base branch has moved a long way since this worktree was created.",
+      "subjects": [
+        "/home/dev/src/payments/.worktrees/ledger-fix"
+      ],
+      "evidence": [
+        "behind=14 (git)",
+        "ahead=~2 (estimated: no upstream configured)"
+      ],
+      "suggested_action": "Rebase or merge main before continuing."
+    },
+    {
+      "id": "prunable_worktree:/home/dev/src/web-api/.claude/worktrees/old-import",
+      "kind": "prunable_worktree",
+      "severity": "MEDIUM",
+      "title": "git lists a worktree whose directory is gone",
+      "explanation": "The directory was removed without telling git. It stays in the worktree list until it is pruned.",
+      "subjects": [
+        "/home/dev/src/web-api/.claude/worktrees/old-import"
+      ],
+      "evidence": [
+        "exists_on_disk=false",
+        "git reports prunable=true"
+      ],
+      "suggested_action": "Check nothing is left there, then prune it yourself: git worktree prune."
+    },
+    {
+      "id": "abandoned_branch:/home/dev/src/docs-site/.worktrees/redesign",
+      "kind": "abandoned_branch",
+      "severity": "INFO",
+      "title": "feat/redesign has no owner and no commit in 13 days",
+      "explanation": "Clean, unclaimed and quiet. Nothing is at stake here.",
+      "subjects": [
+        "/home/dev/src/docs-site/.worktrees/redesign"
+      ],
+      "evidence": [
+        "last commit 2026-08-21T14:03:58+00:00",
+        "no live owner"
+      ],
+      "suggested_action": null
+    }
+  ],
+  "events": [],
+  "capabilities": [
+    {
+      "provider": "claude",
+      "session_discovery": true,
+      "process_mapping": true,
+      "session_state": true,
+      "model_identification": false,
+      "context_usage": false,
+      "token_usage": true,
+      "cost": false,
+      "quota": false,
+      "notes": "`claude agents --json` reports session id, kind, cwd, name, start time and a live state, and a pid for interactive sessions only. It exposes no model, no context size and no token counts; token counts come from the session transcripts instead."
+    },
+    {
+      "provider": "codex",
+      "session_discovery": true,
+      "process_mapping": true,
+      "session_state": false,
+      "model_identification": false,
+      "context_usage": false,
+      "token_usage": true,
+      "cost": false,
+      "quota": true,
+      "notes": "codex has no command that lists live sessions, so a session is matched to a process by working directory and start time, and every field depending on that link is ESTIMATED. It publishes no live session state and no model id; its rollout files do carry token totals and rate limits."
+    },
+    {
+      "provider": "gemini",
+      "session_discovery": false,
+      "process_mapping": false,
+      "session_state": false,
+      "model_identification": false,
+      "context_usage": false,
+      "token_usage": false,
+      "cost": false,
+      "quota": false,
+      "notes": "declared unsupported: live-session semantics were not verified. Shipping an unverified adapter would be fabricating a capability."
+    },
+    {
+      "provider": "copilot",
+      "session_discovery": false,
+      "process_mapping": false,
+      "session_state": false,
+      "model_identification": false,
+      "context_usage": false,
+      "token_usage": false,
+      "cost": false,
+      "quota": false,
+      "notes": "declared unsupported: no local session interface was verified."
+    }
+  ],
+  "notes": [
+    {
+      "level": "info",
+      "scope": "demo",
+      "message": "Synthetic snapshot shipped with rollcall. Nothing in it was read from this machine."
+    },
+    {
+      "level": "limitation",
+      "scope": "platform",
+      "message": "Running under WSL: Windows-side agent processes are not in /proc, so an agent started in Windows Terminal is invisible from here."
+    },
+    {
+      "level": "limitation",
+      "scope": "provider:gemini",
+      "message": "gemini is a declared-unsupported stub; no sessions were looked for."
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "claude-unpriced-9": {
+    "input_per_mtok": 2.0,
+    "output_per_mtok": 10.0
+  }
+}
