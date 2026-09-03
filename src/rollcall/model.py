@@ -301,7 +301,15 @@ class Ownership:
     confidence: float = 0.0
     """0.0-1.0. Derived from ``basis`` by a documented table, not by feel."""
     competing: tuple[str, ...] = ()
-    """Other session ids that also claim this worktree. Non-empty implies SHARED."""
+    """Other claimants of this worktree. Non-empty implies SHARED.
+
+    Each entry identifies a claimant: its session id where it has one, otherwise
+    ``pid:<n>``. Not every claimant is a session -- a worktree can be held by two bare
+    processes the provider never reported -- and the original "session ids" wording made
+    the correlator either drop those claimants or smuggle a display label in here, which
+    then reached ``Risk.id``. Identifiers are stable and machine-readable; display strings
+    belong in ``Ownership.explanation`` and ``Risk.evidence``.
+    """
     explanation: str = ""
 
     def to_json(self) -> dict[str, Any]:

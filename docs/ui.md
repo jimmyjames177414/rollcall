@@ -79,6 +79,29 @@ same call:
 |---|---|---|
 | worktree path, branch, working directory | its **head** -- `…de/worktrees/rate-limit` | `_fit`, `_truncate_left` |
 | session name, provider/kind, pid, state, model | its **tail** -- `ai-agent-real-tim…` | `_fit_right`, `_truncate_right` |
+
+### The MODEL column
+
+`rollcall sessions` drops a leading provider name from the model id, so `claude-sonnet-4-5`
+under `claude/interactive` reads `sonnet-4-5`. The provider is already in the OWNER column
+one cell to the left, and repeating it costs width the id needs.
+
+The rule only removes text that is **literally on the same row**, which is what makes it
+safe against model ids nobody has seen yet: `gpt-5-codex` under `codex` shares no prefix
+and comes back untouched, and the full id is always recoverable as `<provider>-<shown>`.
+A rule that stripped "the vendor prefix" in general would turn `gpt-5-codex` into
+`5-codex`, and there is no way to know in advance which ids that would ruin.
+
+This is a **display transform only**. `Session.model`, `--json`, `--wide` and the web UI
+all carry the full id, because that is the string someone pastes into a bug report.
+
+The column is then sized to what it actually holds rather than to a guessed constant, and
+the working directory takes what is left: `opus-5` and `claude-opus-4-1-20260805` want very
+different widths, and the path is the most compressible thing on the row.
+
+CTX is six cells wide, not five. It reads `-` for every adapter today because neither
+reports context usage, but the widest value it can hold is `100%`, and a five-wide column
+truncated that to `10…` the moment a provider reported a full window.
 | usage scope (a worktree path for some metrics, a session id for others) | whichever suits | `_truncate_smart` |
 
 The rule is *what identifies the value*. A path is identified by its tail: `rate-limit`

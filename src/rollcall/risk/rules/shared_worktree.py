@@ -40,7 +40,18 @@ def _is_shared(ownership: Ownership) -> bool:
 
 
 def _claimants(ownership: Ownership) -> tuple[str, ...]:
-    named = [sid for sid in (ownership.session_id, *ownership.competing) if sid]
+    """Every claimant, identified stably.
+
+    Filtering on ``session_id`` alone dropped the owner whenever a worktree was held by
+    bare processes the provider never reported: the recorded owner vanished from the
+    count and from ``Risk.subjects``, so the most severe warning the tool can produce
+    named one of the two colliding agents and undercounted the collision. A claimant
+    without a session id is identified by ``pid:<n>``, matching ``Ownership.competing``.
+    """
+    primary = ownership.session_id or (
+        f"pid:{ownership.pid}" if ownership.pid is not None else None
+    )
+    named = [c for c in (primary, *ownership.competing) if c]
     return tuple(sorted(set(named)))
 
 
@@ -65,11 +76,14 @@ def _risk(snapshot: Snapshot, ownership: Ownership, worktree: Worktree | None) -
         changed = changed_paths(worktree)
         evidence.append(f"{len(changed)} uncommitted file(s): {bounded_list(changed)}")
 
-    who = f"{count} live sessions" if count >= 2 else "More than one live session"
+    # Fold the verb into the phrase so it agrees with its subject. This string is the
+    # first line of the most severe warning the tool produces; a slip there reads as
+    # carelessness exactly where the user is deciding whether to trust it.
+    who = f"{count} live agents hold" if count >= 2 else "More than one live agent holds"
     return Risk(
         kind=KIND,
         severity=SEVERITY,
-        title=f"{who} hold {leaf(path)}",
+        title=f"{who} {leaf(path)}",
         explanation=(
             f"{path} is claimed by more than one live session at once. Neither agent sees the "
             "other's writes as anything but an unexplained change on disk, so the second write "

@@ -101,8 +101,8 @@ combination.
 
 | Provider | Sessions | Process | Live state | Model | Context | Tokens | Cost | Quota |
 |---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
-| Claude Code | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ |
-| Codex | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
+| Claude Code | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ |
+| Codex | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ✅ |
 | Gemini CLI | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Copilot CLI | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | OpenCode | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -199,7 +199,6 @@ request. `SECURITY.md` lists exhaustively what is read.
   Code — reading it would fabricate a number on every other machine, so it is deliberately not read.
 - `FILE_COLLISION` is textual overlap, not merge simulation.
 - Reading another process's cwd can be denied on macOS.
-- Model identification is currently declared `False` although both providers record a model id.
 
 ## Deliberately deferred
 
@@ -230,7 +229,7 @@ sessions genuinely sharing one repository root reported `SHARED`/CRITICAL; and e
 across unrelated repositories holding uncommitted changes with no live owner — information the
 machine's owner did not have.
 
-**Five defects the dogfood and integration found that no single agent could see:**
+**Eight defects the dogfood, integration and fresh-install checks found that no single agent could see:**
 
 1. Three agents in one repository root raised a **false CRITICAL** on every nested worktree,
    from a 0.45-confidence ancestor claim. Ancestor evidence now yields `UNKNOWN`.
@@ -244,6 +243,16 @@ machine's owner did not have.
 5. `AgentProcess.to_json()` returned `cmdline` as a tuple, so schema validation failed from an
    installed wheel while passing in a source checkout. Found only by installing the wheel into a
    clean venv.
+6. A **third** false CRITICAL: the correlator populated `Ownership.competing` on `UNKNOWN`
+   records, violating the model's own stated contract that a non-empty `competing` implies
+   `SHARED`. The risk rule was reading the contract correctly; the producer was breaking it.
+7. When a worktree was held by two bare processes the provider never reported, the risk rule
+   filtered claimants on session id alone — so the recorded owner vanished from the count and
+   from `Risk.subjects`, and the most severe warning the tool can produce named one of the two
+   colliding agents instead of both.
+8. The unattributed cost bucket reported `~0.0` for a record whose model could not be priced,
+   because a zero-token guard skipped the model before it could be recorded as unpriced. A zero
+   is a value, so the layer's own "never emit a number you cannot support" test did not see it.
 
 **Kill criterion cleared, independently of the test suite.** `PRODUCT-THESIS.md` named
 interference with a live agent as the failure that would end the project. A full scan across
@@ -259,7 +268,8 @@ which **1.18 s is the `claude agents --json` CLI itself**.
 2. Fill in one real Gemini or Copilot adapter, to prove the plugin interface on a provider not
    designed against.
 3. `--watch` mode.
-4. Surface `Session.model`, which both providers record, and close the declared understatement.
+4. A second real provider adapter — Gemini or Copilot — to prove the interface against a
+   provider it was not designed around.
 
 Not before those: the map view, the timeline, or anything that writes.
 
@@ -310,7 +320,7 @@ in it is real.
 | Usefulness | 8/10 | Solves a vendor-documented problem with a manual remedy today; useless below ~4 agents, and says so |
 | Novelty | 7/10 | The join is genuinely unoccupied; every component is commodity |
 | Polish | 8/10 | Two UIs, six docs, honest capability matrix, no build step |
-| Reliability | 8/10 | 650 tests, real git fixtures, mutation-checked, read-only proven four ways |
+| Reliability | 8/10 | 680 tests, real git fixtures, mutation-checked, read-only proven four ways |
 | Adoption potential | 6/10 | Crowded space, a 28,000★ neighbour, and the audience is narrow by design |
 | Differentiation | 8/10 | One sentence nobody else can print |
 | Remaining technical risk | Medium | Provider formats are undocumented and will drift; three adapters are stubs; ownership heuristics will meet setups this machine did not have |

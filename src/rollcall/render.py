@@ -33,6 +33,7 @@ from .model import (
     Snapshot,
     Worktree,
 )
+from .provenance import Provenance
 
 __all__ = [
     "render_capabilities",
@@ -45,6 +46,7 @@ __all__ = [
 DEFAULT_WIDTH = 100
 MIN_WIDTH = 60
 PID_WIDTH = 13  # "pid 3754467" plus the two-space gutter
+CTX_WIDTH = 6  # "100%" plus the two-space gutter
 MAX_WIDTH = 200
 INDENT = "  "
 
@@ -564,6 +566,33 @@ def render_summary(snapshot: Snapshot, *, color: bool = True) -> str:
     return "\n".join(lines)
 
 
+def _strip_provider_prefix(provider: str, model: str) -> str:
+    """Drop a leading provider name that the OWNER column on the same row already shows.
+
+    Safe by construction rather than by sampling: the only text this can remove is text
+    already visible one column to the left, so the full id stays recoverable as
+    ``<provider>-<shown>``. A model id that does not begin with its provider's name --
+    ``gpt-5-codex`` under ``codex`` -- comes back untouched, which matters because the set
+    of model ids a provider can return is not knowable in advance.
+    """
+    prefix = f"{provider.lower()}-"
+    if model.lower().startswith(prefix) and len(model) > len(prefix):
+        return model[len(prefix) :]
+    return model
+
+
+def _model_cell(session: Session) -> str:
+    """The MODEL column: shortened for width, with its provenance marker intact.
+
+    Display only. ``Session.model``, ``--json``, ``--wide`` and the web UI all keep the
+    full id, because that is the string someone pastes into a bug report.
+    """
+    if not session.model.is_available:
+        return session.model.render()
+    marker = "~" if session.model.provenance is Provenance.ESTIMATED else ""
+    return marker + _strip_provider_prefix(session.provider, str(session.model.value))
+
+
 def _session_marker(session: Session, *, attached: bool, glyphs: _Glyphs) -> tuple[str, str]:
     """The glyph carries the ownership fact, because that is the question this view answers.
     The provider's own word for what the session is doing has its own column."""
@@ -601,13 +630,18 @@ def render_sessions(snapshot: Snapshot, *, color: bool = True) -> str:
     lines.append(_c(left, _BOLD, color=color) + " " * gap + _c(right, _DIM, color=color))
     lines.append("")
 
-    fixed = len(INDENT) + 2 + 20 + 20 + 10 + 9 + 8 + 5
-    cwd_w = max(18, width - fixed)
+    # MODEL is sized to what it actually holds -- `opus-5` and `gpt-5-codex` want very
+    # different widths -- and the working directory takes everything left over, since it
+    # truncates from the left and is the most compressible thing on the row.
+    cells = {s.session_id: _model_cell(s) for s in snapshot.sessions}
+    widest = max((len(c) for c in cells.values()), default=0)
+    model_w = min(26, max(len("MODEL"), widest) + 2)
+    cwd_w = max(16, width - (len(INDENT) + 2 + 20 + 20 + 10 + 9 + CTX_WIDTH) - model_w)
 
     if snapshot.sessions:
         header = (
             f"{INDENT}  {_pad('OWNER', 20)}{_pad('SESSION', 20)}{_pad('STATE', 10)}"
-            f"{_pad('PID', 9)}{_pad('MODEL', 8)}{_pad('CTX', 5)}WORKING DIRECTORY"
+            f"{_pad('PID', 9)}{_pad('MODEL', model_w)}{_pad('CTX', CTX_WIDTH)}WORKING DIRECTORY"
         )
         lines.append(_c(header.rstrip(), _DIM, color=color))
 
@@ -627,8 +661,8 @@ def render_sessions(snapshot: Snapshot, *, color: bool = True) -> str:
             + _fit_right(name, 20, glyphs)
             + state
             + _fit_right(session.pid.render(), 9, glyphs)
-            + _fit_right(session.model.render(), 8, glyphs)
-            + _fit_right(_context_text(session), 5, glyphs)
+            + _fit_right(cells[session.session_id], model_w, glyphs)
+            + _fit_right(_context_text(session), CTX_WIDTH, glyphs)
             + _truncate_left(session.cwd.render(), cwd_w, glyphs.ellipsis)
         )
         lines.append(row.rstrip())

@@ -107,6 +107,20 @@ class Claim:
     def strength(self) -> int:
         return _BASIS_STRENGTH.index(self.basis)
 
+    @property
+    def key(self) -> str:
+        """Stable identifier for ``Ownership.competing``.
+
+        The session id when the claimant is a session, else ``pid:<n>``. Deliberately not
+        ``label``: that is display text, and it used to travel into ``Risk.subjects`` and
+        therefore into ``Risk.id``, making a risk's identity depend on its formatting.
+        """
+        if self.session_id:
+            return self.session_id
+        if self.pid is not None:
+            return f"pid:{self.pid}"
+        return self.label
+
 
 def correlate_ownership(
     worktrees: Sequence[Worktree],
@@ -215,7 +229,7 @@ def _decide(worktree: Worktree, claims: list[Claim], *, blind_process_count: int
             # ``competing`` is typed as session ids, so it carries the bare id whenever the
             # claimant has one. A process-only owner has none; its label goes in rather than
             # dropping the claimant entirely, and the readable form is in the explanation.
-            competing=tuple(c.session_id or c.label for c in confirmed[1:]),
+            competing=tuple(c.key for c in confirmed[1:]),
             explanation=(
                 f"{len(confirmed)} live agents hold this worktree "
                 f"({', '.join(c.label for c in confirmed)}) and {_basis_phrase(primary)}. "

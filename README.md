@@ -134,13 +134,13 @@ Exit code `2` means something needs a human, so `rollcall` works in a pre-push h
 
 ## PROVIDER SUPPORT, STATED HONESTLY
 
-| Provider | Sessions | Process | Live state | Tokens | Cost | Quota |
-|---|---|---|---|---|---|---|
-| **Claude Code** | ✅ `claude agents --json` | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **Codex** | ✅ session files + process match | ✅ | ❌ | ✅ | ❌ | ✅ |
-| Gemini CLI | ❌ declared unsupported | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Copilot CLI | ❌ declared unsupported | ❌ | ❌ | ❌ | ❌ | ❌ |
-| OpenCode | ❌ declared unsupported | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Provider | Sessions | Process | Live state | Model | Tokens | Cost | Quota |
+|---|---|---|---|---|---|---|---|
+| **Claude Code** | ✅ `claude agents --json` | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **Codex** | ✅ session files + process match | ✅ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| Gemini CLI | ❌ declared unsupported | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Copilot CLI | ❌ declared unsupported | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| OpenCode | ❌ declared unsupported | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 Those three stubs are honest absences, not oversights: their live-session semantics were not
 verified, and shipping an adapter that guesses would be fabricating a capability. They are

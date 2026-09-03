@@ -526,6 +526,101 @@ def test_sessions_view_ascii_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     assert [glyph for glyph, _ in session_rows(out)] == ["!", "*", "o"]
 
 
+def model_snapshot() -> Snapshot:
+    """Sessions whose model ids span the shapes the adapters can return."""
+    return make_snapshot(
+        sessions=[
+            make_session("s-claude", provider="claude", name="a", model="claude-sonnet-4-5"),
+            make_session("s-codex", provider="codex", name="b", model="gpt-5-codex"),
+            make_session("s-dated", provider="claude", name="c", model="claude-opus-4-1-20260805"),
+            make_session("s-plain", provider="codex", name="d", model="o3"),
+        ],
+    )
+
+
+def model_cells(text: str) -> list[str]:
+    """The MODEL cell of each session row. The fixtures use single-word session names so
+    the column can be found by position."""
+    return [line.split()[5] for line in text.splitlines() if SESSION_ROW.match(line)]
+
+
+def test_model_column_drops_a_prefix_the_owner_column_already_shows() -> None:
+    out = render.render_sessions(model_snapshot(), color=False)
+    assert "sonnet-4-5" in model_cells(out)
+    assert "claude-sonnet-4-5" not in out
+
+
+def test_model_column_leaves_an_unfamiliar_id_alone() -> None:
+    """`gpt-5-codex` under provider `codex` shares no prefix, so nothing is removed. The
+    rule cannot mangle a model id it has never seen, because it only ever removes the
+    provider name printed one column to the left."""
+    cells = model_cells(render.render_sessions(model_snapshot(), color=False))
+    assert "gpt-5-codex" in cells
+    assert "o3" in cells
+
+
+def test_the_full_model_id_stays_recoverable_from_the_row() -> None:
+    """Either the cell is the whole id, or the provider on the same row completes it."""
+    snapshot = model_snapshot()
+    cells = model_cells(render.render_sessions(snapshot, color=False))
+    ordered = sorted(snapshot.sessions, key=lambda s: (s.provider, s.name.value or ""))
+    for session, cell in zip(ordered, cells, strict=True):
+        full = str(session.model.value)
+        assert cell == full or f"{session.provider}-{cell}" == full, (cell, full)
+
+
+def test_shortening_the_model_is_display_only() -> None:
+    """The pasteable id survives everywhere it might be pasted from."""
+    snapshot = model_snapshot()
+    session = snapshot.session_by_id("s-claude")
+    assert session is not None
+    assert session.model.value == "claude-sonnet-4-5"
+    assert session.model.render() == "claude-sonnet-4-5"
+    assert snapshot.to_json()["sessions"][0]["model"]["value"] == "claude-sonnet-4-5"
+
+    # `--wide` prints the detail line under the worktree its session owns, and that is one
+    # of the places the full id has to survive.
+    linked = make_snapshot(
+        sessions=[make_session("s-1", model="claude-sonnet-4-5")],
+        worktrees=[make_worktree("/repo")],
+        ownerships=[make_ownership("/repo", session_id="s-1")],
+    )
+    assert "model claude-sonnet-4-5" in render.render_table(linked, color=False, wide=True)
+
+
+def test_model_column_keeps_an_estimated_marker() -> None:
+    snapshot = model_snapshot()
+    inferred = dataclasses.replace(
+        snapshot.sessions[0],
+        model=estimated("claude-sonnet-4-5", "codex:rollout-jsonl", "read from a rollout header"),
+    )
+    snapshot = dataclasses.replace(snapshot, sessions=(inferred, *snapshot.sessions[1:]))
+    assert "~sonnet-4-5" in model_cells(render.render_sessions(snapshot, color=False))
+
+
+def test_model_column_is_sized_to_what_it_holds() -> None:
+    """A tick in the capability matrix over an unreadable column is the same contradiction
+    as a cross over a populated one, so the column grows to fit its content."""
+    out = render.render_sessions(model_snapshot(), color=False)
+    for cell in model_cells(out):
+        assert "…" not in cell, cell
+    # And it does not grow without bound at the working directory's expense.
+    long_id = make_session("s-long", provider="claude", name="e", model="x" * 60)
+    wide_out = render.render_sessions(make_snapshot(sessions=[long_id]), color=False)
+    assert "WORKING DIRECTORY" in wide_out
+
+
+def test_context_column_fits_a_full_percentage() -> None:
+    """CTX is `-` for every adapter today. If context_usage ever flips, the column has to
+    hold the widest percentage there is rather than truncate it."""
+    snapshot = make_snapshot(
+        sessions=[make_session("s-full", name="f", context_used=200000, context_limit=200000)]
+    )
+    out = render.render_sessions(snapshot, color=False)
+    assert "100%" in out
+    assert "10…" not in out
+
+
 # ----------------------------------------------------------------- capabilities
 
 
