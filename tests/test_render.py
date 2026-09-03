@@ -559,6 +559,32 @@ def test_model_column_leaves_an_unfamiliar_id_alone() -> None:
     assert "o3" in cells
 
 
+def test_a_proxied_model_id_is_not_mangled() -> None:
+    """The rule matches the row's own provider, never the string `claude-`.
+
+    A Codex session reporting a Claude model through a proxy keeps its id whole: mangling
+    that would be worse than the truncation this rule exists to fix, and it is the reason
+    the prefix is taken from the OWNER column rather than from a list of vendor names.
+    """
+    snapshot = make_snapshot(
+        sessions=[
+            make_session("s-proxy", provider="codex", name="p", model="claude-sonnet-4-5"),
+            make_session("s-swap", provider="claude", name="q", model="gpt-5-codex"),
+        ]
+    )
+    assert model_cells(render.render_sessions(snapshot, color=False)) == [
+        "gpt-5-codex",
+        "claude-sonnet-4-5",
+    ]
+
+
+def test_a_model_id_too_long_even_when_shortened_loses_its_version() -> None:
+    """Right-truncation, so the family survives and the version is what gets cut."""
+    assert render._fit_right("sonnet-4-5-20260805", 14, render.UNICODE_GLYPHS).rstrip() == (
+        "sonnet-4-5-…"
+    )
+
+
 def test_the_full_model_id_stays_recoverable_from_the_row() -> None:
     """Either the cell is the whole id, or the provider on the same row completes it."""
     snapshot = model_snapshot()
