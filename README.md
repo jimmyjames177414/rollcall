@@ -3,29 +3,16 @@
 
 # rollcall
 
-**Your agents each know what they are doing. Nothing knows what they are *all* doing.**
+**Finds the git worktree full of uncommitted work whose owning agent process is already dead.**
+
+[![ci](https://github.com/jimmyjames177414/rollcall/actions/workflows/ci.yml/badge.svg)](https://github.com/jimmyjames177414/rollcall/actions/workflows/ci.yml)
+[![license: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![python: 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
+
 </div>
 
-## WHAT IS THIS?
-
-A read-only roll call of the AI coding agents already running on your machine. It maps every
-live process to the provider session, git repository, worktree and branch it is working in,
-and names the work **nobody** is working on.
-
-No wrapper. No hooks. No config file. No account. Nothing leaves the machine.
-
-```bash
-uvx rollcall
-```
-
-## WHY DOES IT EXIST?
-
-Run four Claude Code and Codex sessions across a few worktrees and, within a day, your
-machine holds more parallel work than you can hold in your head. The specific failure this
-targets is **a worktree with uncommitted changes whose owning process has exited.**
-
-That is not a hypothesis. It is in Anthropic's own documentation, and today the remedy is
-manual:
+That state is not a hypothesis. It is in Anthropic's own documentation, and the remedy on
+offer is your hands:
 
 > "Deleting a session in agent view removes the worktree Claude created for it, but some
 > deletes keep the worktree or leave its directory on disk, so leftover directories can
@@ -33,15 +20,47 @@ manual:
 > **remove those by hand**."
 > — [Claude Code docs, Agent View](https://code.claude.com/docs/en/agent-view)
 
-## SHOW ME IT WORKING
+```bash
+uvx --from "git+https://github.com/jimmyjames177414/rollcall" rollcall --demo
+```
+
+```
+  5 agents live · 1 background session · 8 worktrees · 3 repos                      rollcall 0.1.0
+
+  ● ACTIVE     …de/worktrees/search-v2  claude/interactive  pid 48990    feat/search-v2    3 files
+  ! UNCLAIMED  …e/worktrees/rate-limit  -                   -            feat/rate-limit   11 files
+  ? UNKNOWN    .worktrees/ledger-fix    -                   -            …ledger-rounding  2 files
+
+  1 worktree holds uncommitted changes and no live process owns it.
+  1 worktree could not be attributed to any session.
+```
+
+`--demo` renders a bundled synthetic snapshot and says so in a header the excerpt above
+elides. Drop the flag and it reads this machine. Nothing is written, nothing is sent, and no
+account, hook, wrapper or config file is involved.
 
 <img src="https://raw.githubusercontent.com/jimmyjames177414/rollcall/main/docs/demo.png" alt="rollcall terminal output" width="100%">
 
-The last line is the point. Everything above it is a nicer `ps`.
+The findings at the bottom are the point. Everything above them is a nicer `ps`.
 
-## THE ONE THING NOTHING ELSE DOES
+## Why one source cannot answer this
 
-Every comparable tool reads **one** source. rollcall reads three and joins them.
+Every comparable tool reads exactly **one** thing. rollcall reads three and joins them, and the
+interesting states only exist in the join.
+
+```mermaid
+flowchart LR
+  P["OS process table<br/>pid, creation time, cwd"] --> J{{"ownership join"}}
+  S["provider session metadata<br/>claude agents --json, Codex session files"] --> J
+  G["git worktree list<br/>branch, dirty, ahead / behind"] --> J
+  J --> A["ACTIVE<br/>a live process owns this worktree"]
+  J --> U["UNCLAIMED<br/>uncommitted changes, no live owner"]
+  J --> K["UNKNOWN<br/>no basis strong enough to claim one"]
+```
+
+Take away any one input and `UNCLAIMED` becomes uncomputable. Without the process table you
+cannot know the owner died; without git you cannot know the work was left dirty; without
+session metadata you cannot say which agent it was.
 
 | Tool | Reads | Can it tell you a dirty worktree has no live owner? |
 |---|---|---|
@@ -56,11 +75,11 @@ is macOS-only, does not read the process table, and has no git functionality —
 guidance tells you to *rename your terminal windows* so you can tell repos apart. That is the
 correlation rollcall computes.
 
-## HONESTY IS THE FEATURE
+## Every number says where it came from
 
-Four coding agents expose four different things. A tool that renders an inferred dollar
-figure with the same weight as a vendor-reported token count is lying by layout, so every
-value carries how it was obtained:
+Four coding agents expose four different things. A tool that renders an inferred dollar figure
+with the same weight as a vendor-reported token count is lying by layout, so every value
+carries how it was obtained:
 
 | Label | Meaning |
 |---|---|
@@ -85,9 +104,9 @@ outlives the process that created it, which is exactly the case it must not be m
 
 **Liveness is PID-reuse safe.** A pid is not an identity: a process counts as alive only when
 its pid *and* its creation time still match. An orphan check that trusts a stale pid reports
-dead agents as alive, which is worse than not checking.
+dead agents as alive, which is worse than not checking at all.
 
-## WHAT IT WILL NOT DO
+## What it will not do
 
 - **Never writes to a repository.** Every git call carries `--no-optional-locks`, because it
   reads working directories that live agents are using. Enforced by a test that greps the
@@ -97,10 +116,10 @@ dead agents as alive, which is worse than not checking.
 - **Never deletes a worktree.** It will tell you one looks abandoned. Acting is yours.
 - **Never reads your conversations.** Session *titles* are metadata and are read. Session
   *bodies* are not.
-- **Never sends anything anywhere.** The web UI binds `127.0.0.1`, vendors all its CSS and
-  JS, and works with the network cable out.
+- **Never sends anything anywhere.** The web UI binds `127.0.0.1`, vendors all its CSS and JS,
+  and works with the network cable out.
 
-## FOR USAGE AND QUOTA, USE SOMETHING ELSE
+## For usage and quota, use something else
 
 Not false modesty — [Claude-Code-Usage-Monitor](https://github.com/Maciek-roboblog/Claude-Code-Usage-Monitor)
 (8,673★), [token-monitor](https://github.com/Javis603/token-monitor) (1,920★, 33+ tools),
@@ -109,20 +128,23 @@ Not false modesty — [Claude-Code-Usage-Monitor](https://github.com/Maciek-robo
 rollcall's usage layer exists for one thing they structurally cannot do: attributing
 consumption **to a worktree**. Everything else it reports about usage is a courtesy.
 
-## THE LOCAL WEB UI
+## The local web UI
+
+The same snapshot, in a browser, on `127.0.0.1`, with every asset vendored:
 
 ```bash
-rollcall serve
+uvx --from "rollcall[web] @ git+https://github.com/jimmyjames177414/rollcall" rollcall serve
 ```
 
 <img src="https://raw.githubusercontent.com/jimmyjames177414/rollcall/main/docs/web.png" alt="rollcall web UI" width="100%">
 
-## COMMANDS
+## Commands
 
 ```bash
 rollcall                 # the roll call
 rollcall risks           # only what needs attention
 rollcall worktrees       # one row per worktree
+rollcall sessions        # one row per provider session
 rollcall providers       # what each adapter can and cannot do
 rollcall search oauth    # where was I working on this?
 rollcall serve           # local web UI on 127.0.0.1
@@ -130,9 +152,41 @@ rollcall --json          # the whole snapshot
 rollcall --demo          # bundled synthetic snapshot, clearly labelled
 ```
 
-Exit code `2` means something needs a human, so `rollcall` works in a pre-push hook.
+## The snapshot is the whole API
 
-## PROVIDER SUPPORT, STATED HONESTLY
+`rollcall --json` emits one complete read of the machine, validated against
+[`schemas/snapshot.schema.json`](schemas/snapshot.schema.json) by a checker that pulls in no
+third-party dependency. Every provenance label and every ownership basis is in there, so
+anything the terminal shows can be recomputed by something else.
+
+Exit codes carry the headline, which is what makes it usable unattended:
+
+| Code | Meaning |
+|---:|---|
+| `0` | Nothing needs a human |
+| `2` | At least one CRITICAL or HIGH finding — a dirty worktree with no live owner is one |
+
+```bash
+# .git/hooks/pre-push — don't push while work is stranded in another worktree
+rollcall risks || exit 1
+```
+
+## Install
+
+Nothing here is published to a package index. Run it straight from git:
+
+```bash
+# one-off, no install
+uvx --from "git+https://github.com/jimmyjames177414/rollcall" rollcall
+
+# with the local web UI
+uvx --from "rollcall[web] @ git+https://github.com/jimmyjames177414/rollcall" rollcall serve
+```
+
+Python 3.10+. One required dependency (`psutil`); the `web` extra adds Starlette and Uvicorn.
+For a checkout you can hack on, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## What each provider actually exposes
 
 | Provider | Sessions | Process | Live state | Model | Tokens | Cost | Quota |
 |---|---|---|---|---|---|---|---|
@@ -149,26 +203,16 @@ verified, and shipping an adapter that guesses would be fabricating a capability
 **Claude background sessions expose no pid**, so their owner cannot be liveness-checked.
 rollcall says so rather than inventing one.
 
-## PLATFORMS
+## Platforms, and the WSL blind spot
 
-Linux, macOS, Windows and WSL. CI runs the suite on all three OSes across Python 3.10–3.13.
+Linux, macOS, Windows and WSL. CI runs the suite on all three OSes, on Python 3.10 and 3.13.
 
-**WSL is a first-class caveat, not a footnote.** Windows-side processes are not in `/proc`,
-so an agent started in Windows Terminal is invisible to a rollcall running in WSL, and the
+**WSL is a first-class caveat, not a footnote.** Windows-side processes are not in `/proc`, so
+an agent started in Windows Terminal is invisible to a rollcall running in WSL, and the
 reverse. Reporting "0 agents" without saying why would be this tool's worst failure mode, so
-it is detected and reported.
+it is detected and printed as a limitation on every run that hits it.
 
-## INSTALL
-
-```bash
-uvx rollcall              # no install
-pip install rollcall      # CLI
-pip install 'rollcall[web]'  # CLI + local web UI
-```
-
-Python 3.10+. One required dependency (`psutil`).
-
-## READ NEXT
+## Read next
 
 - [NOVELTY.md](NOVELTY.md) — the prior-art gate, run before any code was written. It renamed
   this project and cut six planned features. It includes what competitors do better.
@@ -176,9 +220,10 @@ Python 3.10+. One required dependency (`psutil`).
 - [docs/ownership.md](docs/ownership.md) — the join, in detail.
 - [docs/risks.md](docs/risks.md) — every rule and every threshold.
 - [docs/providers.md](docs/providers.md) — what was verified, and how.
+- [docs/ui.md](docs/ui.md) — what the terminal and web renderers show, and why.
 - [SECURITY.md](SECURITY.md) — an exhaustive list of what is read.
 
-## WHEN NOT TO USE THIS
+## When not to use this
 
 Below about four concurrent agents, open a terminal and look at it. This earns its place when
 parallel work exceeds working memory, not before.
