@@ -1,4 +1,4 @@
-# PRODUCT-THESIS.md — rollcall
+# PRODUCT-THESIS.md: rollcall
 
 Written after [NOVELTY.md](NOVELTY.md), before any architecture. Its job is to delete features.
 
@@ -21,7 +21,7 @@ entries in one repo, across 22 project directories.
 | **4–8** | Which worktree belongs to what; dirty trees you forgot; two agents in one file | **Yes. This is the product.** |
 | **10+** | All of the above, plus quota exhaustion mid-flight and worktrees outliving their agents | Yes, and the orphan count becomes the headline number |
 
-The honest statement of applicability — which belongs in the README, not buried here — is that
+The honest statement of applicability, which belongs in the README rather than buried here, is that
 **below about four concurrent agents this tool is not worth installing.**
 
 ## The five highest-value workflows
@@ -36,19 +36,19 @@ Ranked by (frequency × cost when it goes wrong × how badly existing tools cove
    Answered today by reading terminal scrollback. Cheap to answer correctly, constantly needed.
 3. **"Are two agents about to collide?"**
    Same file modified in two live worktrees. Weaker than clash's pairwise merge simulation, and the
-   README says so — but it is free once the graph exists.
+   README says so. It is free once the graph exists.
 4. **"Where was I working on X?"**
    Search across sessions, repos, branches, worktrees and changed files. Cheap once the graph
    exists; genuinely useful at 10+ agents.
 5. **"How much of this week's capacity is this workload burning?"**
    Deliberately last. Incumbents do it better. Included only where it can be *attributed to the
-   graph* — cost per worktree, which incumbents cannot produce.
+   graph*: cost per worktree, which incumbents cannot produce.
 
 ## Feature triage
 
 Aggressive by instruction. The default is REMOVE.
 
-### MUST HAVE — v0.1 ships or it is not a product
+### MUST HAVE: v0.1 ships or it is not a product
 
 | Feature | Why |
 |---|---|
@@ -65,17 +65,17 @@ Aggressive by instruction. The default is REMOVE.
 | Read-only guarantee, enforced and tested | Non-negotiable; it reads other agents' live working directories |
 | Secret redaction in command lines | Command lines routinely carry keys |
 
-### SHOULD HAVE — v0.1 if it does not delay the above
+### SHOULD HAVE: v0.1 if it does not delay the above
 
 Same-file collision between live worktrees; stale-base detection; multi-repo aggregation; search;
 thin usage read with provenance; categorical health.
 
-### LATER — designed for, not built
+### LATER: designed for, not built
 
 v0.2 PR/CI (GitHub via `gh` if present) · v0.3 timeline · v0.4 cleanup *recommendations*, never
 execution · v0.5 semantic collision (tree-sitter) · v0.6 forecasting · v1.0 control actions.
 
-### REMOVE — cut now, with reasons
+### REMOVE: cut now, with reasons
 
 | Cut | Reason |
 |---|---|
@@ -112,7 +112,7 @@ line is a fact about the machine that **no other tool can currently produce**, a
 did not know it before running the command.
 
 The screenshot must be of a real machine. If a run produces zero unclaimed worktrees, the
-screenshot shows zero — labelled clearly, never staged.
+screenshot shows zero, labelled clearly, never staged.
 
 ## What would prove this thesis wrong
 

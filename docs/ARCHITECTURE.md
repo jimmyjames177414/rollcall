@@ -6,9 +6,9 @@ Written after [NOVELTY.md](../NOVELTY.md) and [PRODUCT-THESIS.md](../PRODUCT-THE
 ## Thesis
 
 Every surveyed tool reads exactly one source: billing files, or session files, or hook
-events, or git. rollcall reads three and **joins** them — the OS process table, provider
-session metadata, and `git worktree list` — to answer *who owns this work, and are they
-still alive?*
+events, or git. rollcall reads three and joins them: the OS process table, provider session
+metadata, and `git worktree list`. The join answers *who owns this work, and are they still
+alive?*
 
 ## MVP scope (v0.1)
 
@@ -26,17 +26,17 @@ semantic collision, PR/CI, numeric health scores, burn forecasting, cloud anythi
 
 1. Not an orchestrator. It never launches, dispatches, resumes or kills anything.
 2. Not a usage dashboard. Two incumbents do that far better and the README names them.
-3. Not a worktree manager. It observes worktrees it did not create — that is the point.
+3. Not a worktree manager. It observes worktrees it did not create, which is the point.
 4. Never writes to a user repository. Read-only is enforced by tests, not by intent.
 
 ## Language and runtime
 
-**Python 3.10+.** `psutil` is the only required dependency and is the strongest
-cross-platform process story available (Windows, macOS, Linux, WSL from one API). The web
-UI is an **optional extra** (`pip install rollcall[web]`) so the CLI and the whole test
-suite stay dependency-light. The frontend has **no build step**: one HTML file, vanilla JS,
-no npm, no bundler — because a Python package that needs `node` to render is a package most
-people will not run.
+Python 3.10+. `psutil` is the only required dependency and is the strongest cross-platform
+process story available: Windows, macOS, Linux and WSL from one API. The web UI is an
+optional extra (`pip install rollcall[web]`), so the CLI and the whole test suite stay
+dependency-light. The frontend has no build step. One HTML file, vanilla JS, no npm, no
+bundler, because a Python package that needs `node` to render is a package most people will
+not run.
 
 ## Layers
 
@@ -59,8 +59,8 @@ people will not run.
 ```
 
 `snapshot.collect()` is the only orchestrator. Each layer is wrapped so a failure becomes a
-`CollectionNote` and the other four still produce output — a partial answer beats a
-traceback when someone is trying to find out what is running.
+`CollectionNote` and the other four still produce output. A partial answer beats a traceback
+when someone is trying to find out what is running.
 
 ## Entity graph
 
@@ -79,7 +79,7 @@ Every value is an `Observed[T]`: value, provenance, source, timestamp, note.
 
 | Label | Meaning |
 |---|---|
-| `PROVIDER_REPORTED` | The provider said so — `claude agents --json` returning a pid |
+| `PROVIDER_REPORTED` | The provider said so: `claude agents --json` returning a pid |
 | `OBSERVED` | Read from the OS or git directly |
 | `DERIVED` | Computed by a rule with no free parameters |
 | `ESTIMATED` | Computed using an assumption that could be wrong; requires a stated note and renders with a `~` |
@@ -96,8 +96,8 @@ A claim, never a fact. Bases, strongest first, with the confidence table in `mod
 |---|---:|---|
 | `PROVIDER_REPORTED_CWD` | 0.95 | The provider named this directory for this session |
 | `PROCESS_CWD` | 0.85 | A live process's own cwd is inside the worktree |
-| `PROCESS_CWD_ANCESTOR` | 0.45 | cwd is an ancestor — the agent may never have touched it |
-| `PATH_CONVENTION` | 0.25 | The path *looks* like `.claude/worktrees/<name>` — and survives the process that made it, which is precisely the case it must not be mistaken for |
+| `PROCESS_CWD_ANCESTOR` | 0.45 | cwd is an ancestor, and the agent may never have touched it |
+| `PATH_CONVENTION` | 0.25 | The path *looks* like `.claude/worktrees/<name>`, and survives the process that made it, which is precisely the case it must not be mistaken for |
 | `NONE` | 0.0 | |
 
 States: `ACTIVE`, `IDLE`, `UNCLAIMED`, `SHARED`, `UNKNOWN`.
@@ -113,23 +113,23 @@ warning the user cannot audit.
 
 | Kind | Severity |
 |---|---|
-| `SHARED_WORKTREE` — two live sessions in one worktree | CRITICAL |
-| `DIRTY_UNCLAIMED` — uncommitted work, no live owner | HIGH |
-| `FILE_COLLISION` — same file modified in two live worktrees | HIGH / MEDIUM |
-| `STALE_BASE` — active worktree far behind base | MEDIUM |
-| `PRUNABLE_WORKTREE` — git lost the directory | MEDIUM |
-| `ABANDONED_BRANCH` — no owner, no recent activity | INFO |
+| `SHARED_WORKTREE`: two live sessions in one worktree | CRITICAL |
+| `DIRTY_UNCLAIMED`: uncommitted work, no live owner | HIGH |
+| `FILE_COLLISION`: same file modified in two live worktrees | HIGH / MEDIUM |
+| `STALE_BASE`: active worktree far behind base | MEDIUM |
+| `PRUNABLE_WORKTREE`: git lost the directory | MEDIUM |
+| `ABANDONED_BRANCH`: no owner, no recent activity | INFO |
 | `HIGH_CONTEXT` / `QUOTA_PRESSURE` | MEDIUM, only where provider-reported |
 
-Health is **categorical** (`OK` / `ATTENTION` / `AT_RISK` / `UNKNOWN`). A 72/100 implies a
-precision the inputs do not support.
+Health is categorical: `OK`, `ATTENTION`, `AT_RISK`, `UNKNOWN`. A 72/100 implies a precision
+the inputs do not support.
 
 ## Zero-config discovery
 
 No flags, no config file, no hooks, no wrapper. Roots come from, in order:
 
 1. the current directory, if it is a repository;
-2. the working directory of every discovered process and session — an agent is by
+2. the working directory of every discovered process and session, since an agent is by
    definition *somewhere*;
 3. provider history (e.g. directory names under `~/.claude/projects`, which encode the
    paths Claude has worked in). Candidates only: each is validated on disk before use.
@@ -141,8 +141,8 @@ No flags, no config file, no hooks, no wrapper. Roots come from, in order:
   than merely useless. This is the single most important line in the codebase.
 - Read-only: no `git` subcommand that writes, ever. Enforced by a test that greps the source.
 - `redact.py` strips credential shapes from command lines and remote URLs before anything
-  reaches a `Snapshot` — a snapshot can be written to disk, served over HTTP and pasted
-  into a bug report.
+  reaches a `Snapshot`. A snapshot can be written to disk, served over HTTP and pasted into
+  a bug report.
 - The server binds `127.0.0.1`, makes no outbound request, and has no account or telemetry.
 - Subprocesses have a wall-clock budget; exceeding it is a `CollectionNote`, never a hang.
 
@@ -163,19 +163,19 @@ detected and emitted as a `CollectionNote`.
 
 Deterministic fixtures for everything. `tests/conftest.py` provides a builder per model type
 so a contract change breaks one file, not five. Git fixtures are **real repositories built
-by real git** in `tmp_path` — a tool whose job is reading git state cannot be tested against
-mocks. Provider adapters are tested against captured fixture output, never a live CLI.
-Tests that touch the real machine are marked `live` and excluded from CI.
+by real git** in `tmp_path`, because a tool whose job is reading git state cannot be tested
+against mocks. Provider adapters are tested against captured fixture output, never a live
+CLI. Tests that touch the real machine are marked `live` and excluded from CI.
 
 ## Packaging and release
 
 `hatchling`; `rollcall` console script; `[web]` and `[dev]` extras; Apache-2.0. CI runs
-ruff, `mypy --strict`, and pytest on Linux/macOS/Windows × Python 3.10–3.13.
+ruff, `mypy --strict`, and pytest on Linux/macOS/Windows × Python 3.10-3.13.
 
 ## v0.1 acceptance criteria
 
 1. `uvx rollcall` on a machine with no agents running prints a valid empty roll call and
-   exits 0 — it does not crash and does not invent activity.
+   exits 0. It does not crash and it does not invent activity.
 2. On a machine with live agents it lists them with correct pid, cwd, branch and dirty state.
 3. A worktree whose owning process has exited is reported `UNCLAIMED`, and dirty +
    unclaimed raises a `DIRTY_UNCLAIMED` risk.

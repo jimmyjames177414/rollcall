@@ -11,9 +11,9 @@ one themselves.
 ```
 
 Everything above it is a nicer `ps`. That line is a fact about the machine no single-source
-tool can produce, and it is **always printed, including when the count is zero**. A
+tool can produce, and it is printed on every run, including when the count is zero. A
 suppressed line is ambiguous: the reader cannot tell "none" from "not checked". Zero is a
-real and reassuring answer, so it is said out loud.
+real answer, so it is said out loud.
 
 When some worktrees could not be attributed at all, a second line says so separately.
 `UNKNOWN` is not folded into `UNCLAIMED`: "nobody owns this" and "we could not tell" are
@@ -58,13 +58,13 @@ nothing reads the clock, so every view is testable byte-for-byte.
 
 `STATE · WORKTREE · OWNER · PID · BRANCH · CHANGES`
 
-* **STATE** carries the glyph and the colour. Rows are sorted so problems surface first:
+* STATE carries the glyph and the colour. Rows are sorted so problems surface first:
   `SHARED`, then dirty `UNCLAIMED`, then clean `UNCLAIMED`, then `UNKNOWN`, then `ACTIVE`,
   then `IDLE`. A long roll call scrolls; the top of it has to be the part worth reading.
-* **WORKTREE** is the directory name for a primary worktree and the path relative to the
+* WORKTREE is the directory name for a primary worktree and the path relative to the
   repository for the rest, so `.claude/worktrees/rate-limit` stays recognisable.
-* **CHANGES** is `clean`, `N files`, or `-`. `-` means git could not be read. A worktree
-  whose state is unknown is never reported as clean.
+* CHANGES is `clean`, `N files`, or `-`. `-` means git could not be read. A worktree whose
+  state is unknown is never reported as clean.
 
 Every column keeps a two-space gutter, so two full cells cannot run together. Width comes
 from the terminal, defaulting to 100 columns and clamped to 60-200; `COLUMNS` overrides it,
@@ -77,31 +77,8 @@ same call:
 
 | Column | Loses | Helper |
 |---|---|---|
-| worktree path, branch, working directory | its **head** -- `…de/worktrees/rate-limit` | `_fit`, `_truncate_left` |
-| session name, provider/kind, pid, state, model | its **tail** -- `ai-agent-real-tim…` | `_fit_right`, `_truncate_right` |
-
-### The MODEL column
-
-`rollcall sessions` drops a leading provider name from the model id, so `claude-sonnet-4-5`
-under `claude/interactive` reads `sonnet-4-5`. The provider is already in the OWNER column
-one cell to the left, and repeating it costs width the id needs.
-
-The rule only removes text that is **literally on the same row**, which is what makes it
-safe against model ids nobody has seen yet: `gpt-5-codex` under `codex` shares no prefix
-and comes back untouched, and the full id is always recoverable as `<provider>-<shown>`.
-A rule that stripped "the vendor prefix" in general would turn `gpt-5-codex` into
-`5-codex`, and there is no way to know in advance which ids that would ruin.
-
-This is a **display transform only**. `Session.model`, `--json`, `--wide` and the web UI
-all carry the full id, because that is the string someone pastes into a bug report.
-
-The column is then sized to what it actually holds rather than to a guessed constant, and
-the working directory takes what is left: `opus-5` and `claude-opus-4-1-20260805` want very
-different widths, and the path is the most compressible thing on the row.
-
-CTX is six cells wide, not five. It reads `-` for every adapter today because neither
-reports context usage, but the widest value it can hold is `100%`, and a five-wide column
-truncated that to `10…` the moment a provider reported a full window.
+| worktree path, branch, working directory | its **head**: `…de/worktrees/rate-limit` | `_fit`, `_truncate_left` |
+| session name, provider/kind, pid, state, model | its **tail**: `ai-agent-real-tim…` | `_fit_right`, `_truncate_right` |
 | usage scope (a worktree path for some metrics, a session id for others) | whichever suits | `_truncate_smart` |
 
 The rule is *what identifies the value*. A path is identified by its tail: `rate-limit`
@@ -113,6 +90,29 @@ Worth knowing how this was found: every session name in the test fixtures was sh
 to fit, so the tests were green while `rollcall sessions` was left-truncating real names on
 a live machine. Fixtures show the shapes someone thought of.
 
+### The MODEL column
+
+`rollcall sessions` drops a leading provider name from the model id, so `claude-sonnet-4-5`
+under `claude/interactive` reads `sonnet-4-5`. The provider is already in the OWNER column
+one cell to the left, and repeating it costs width the id needs.
+
+The rule only removes text that is literally on the same row. That is what makes it safe
+against model ids nobody has seen yet: `gpt-5-codex` under `codex` shares no prefix and
+comes back untouched, and the full id is always recoverable as `<provider>-<shown>`. A rule
+that stripped "the vendor prefix" in general would turn `gpt-5-codex` into `5-codex`, and
+there is no way to know in advance which ids that would ruin.
+
+This is a display transform and nothing else. `Session.model`, `--json`, `--wide` and the
+web UI all carry the full id, because that is the string someone pastes into a bug report.
+
+The column is then sized to what it actually holds rather than to a guessed constant, and
+the working directory takes what is left: `opus-5` and `claude-opus-4-1-20260805` want very
+different widths, and the path is the most compressible thing on the row.
+
+CTX is six cells wide, not five. It reads `-` for every adapter today because neither
+reports context usage, but the widest value it can hold is `100%`, and a five-wide column
+truncated that to `10…` the moment a provider reported a full window.
+
 ### Provenance on screen
 
 Every value goes through `Observed.render()`:
@@ -123,8 +123,8 @@ Every value goes through `Observed.render()`:
 | `ESTIMATED` | `~3` | Computed from a stated assumption, never a plain number |
 | `UNAVAILABLE` | `-` | Not exposed. Never `0`, never blank, never omitted |
 
-`--wide` adds the basis line under each row -- session id, ownership basis and confidence,
-model, context percentage, ahead/behind, repository -- plus the ownership explanation and a
+`--wide` adds the basis line under each row (session id, ownership basis and confidence,
+model, context percentage, ahead/behind, repository) plus the ownership explanation and a
 usage block. The usage block prints the provenance label next to every metric, and an
 `ESTIMATED` or `UNAVAILABLE` value prints its note underneath. That block is the honest
 version of a usage dashboard: it says where each number came from and admits the ones the
@@ -134,11 +134,11 @@ provider does not expose.
 
 Colour is emitted only when `color=True`; `--no-color` and a non-tty produce clean ASCII.
 
-The glyph set is chosen by **trying to encode it**, not by matching encoding names: if
+The glyph set is chosen by trying to encode it, not by matching encoding names: if
 `sys.stdout.encoding` cannot represent `●·═…✅❌`, the ASCII set (`*`, `o`, `!`, `#`, `?`)
 is used instead. A `UnicodeEncodeError` at print time would take the whole roll call with
 it, and Windows consoles report several encodings that differ in exactly this. The
-capability matrix pads on **display width**, so the double-width `✅`/`❌` still line up.
+capability matrix pads on display width, so the double-width `✅`/`❌` still line up.
 
 ### Sessions
 
@@ -159,8 +159,8 @@ The glyph carries the **ownership** fact, because that is the question this view
 one holding a worktree and not. Those `!` rows sort to the top and are counted on the
 closing line, which is printed whether the count is zero or not.
 
-`-` is reserved for what a provider does not expose, so "this session owns no worktree" --
-a fact rollcall established rather than one it failed to get -- is stated in words and
+`-` is reserved for what a provider does not expose, so "this session owns no worktree"
+(a fact rollcall established rather than one it failed to get) is stated in words and
 never as a dash. In the row above, the background session's `-` under PID is the real
 thing: `claude agents --json` reports no pid for a background session, so its owner cannot
 be liveness-checked at all. A `~` before a pid means the session was matched to a process

@@ -47,7 +47,7 @@ link above is the right place for it.
 ## Threat model, honestly
 
 rollcall runs with your own privileges and reads your own processes. It does not sandbox itself and
-it is not a security tool. The realistic risks it manages are **accidental disclosure** — a snapshot
-containing a token, or a screenshot containing a private path — and **accidental interference** with
-a running agent. Both are addressed above. It does not defend against a hostile local user, who
-already has everything it reads.
+it is not a security tool. Two risks are realistic. Accidental disclosure: a snapshot carrying a
+token, or a screenshot carrying a private path. Accidental interference with a running agent. Both
+are addressed above. It does not defend against a hostile local user, who already has everything it
+reads.

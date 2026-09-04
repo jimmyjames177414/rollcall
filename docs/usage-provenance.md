@@ -2,14 +2,14 @@
 
 What the usage layer reads, what it refuses to read, and what was actually checked to
 establish the difference. Every claim about a provider's file format was verified on a real
-machine on **2026-09-03**, and the observation behind it is stated so it can be re-run. The
-competitor facts in the next section come from the project's own research, not from those
-machine checks, and are attributed as such.
+machine on 2026-09-03, and the observation behind it is stated so it can be re-run. The
+competitor facts in the next section come from the project's own research rather than from
+those machine checks, and are attributed as such.
 
 ## Use a better tool for the adjacent job
 
-**If what you want is usage, cost, burn rate or quota tracking, do not use rollcall for it.
-Use one of these.** They are better at it, they have been at it longer, and saying so is the
+If what you want is usage, cost, burn rate or quota tracking, do not use rollcall for it.
+Use one of these. They are better at it and they have been at it longer, and saying so is the
 reason the small number of things rollcall does report can be trusted.
 
 | Instead of this layer, use | Stars | For |
@@ -24,7 +24,7 @@ Star counts from the project's competitor research, 2026-09-03; see
 
 `agent-sessions` is the sharpest boundary of the four. It already does live per-session
 burn attribution against both Codex and Claude allowance windows, and it costs an Opus
-orchestrator driving Sonnet subagents **per model** rather than blending them. That is well
+orchestrator driving Sonnet subagents *per model* rather than blending them. That is well
 beyond anything this layer attempts, and no amount of work here would catch up.
 
 ## What is left for this layer
@@ -55,10 +55,10 @@ emits a single `cost_usd` per worktree, not a per-model breakdown.
 | Model id | yes (`message.model`) | yes (`turn_context.model`) |
 | Working directory | yes (`cwd` on each record) | yes (`session_meta.cwd`, `turn_context.cwd`) |
 | Cache reads | yes (`cache_read_input_tokens`) | yes (`cached_input_tokens`, a subset of input) |
-| Cache writes | yes (`cache_creation_input_tokens`) | **no** |
-| Remaining allowance / quota | **no** | yes (`rate_limits`, 5h + weekly) |
+| Cache writes | yes (`cache_creation_input_tokens`) | no |
+| Remaining allowance / quota | no | yes (`rate_limits`, 5h + weekly) |
 | Cost | no | no |
-| Background-session usage | **no transcript at all** | n/a |
+| Background-session usage | no transcript at all | n/a |
 
 ### Claude Code
 
@@ -69,7 +69,7 @@ Transcripts live at `~/.claude/projects/<encoded-project-path>/<session-uuid>.js
 Three things about that format decide whether the numbers come out right.
 
 **The same message is written more than once.** On the file used to verify this, 35
-assistant records carried only **19 distinct `message.id` values**, and the duplicates held
+assistant records carried only 19 distinct `message.id` values, and the duplicates held
 *identical* usage. Summing every record over-counted that session by 84%. Counters are
 deduplicated by `message.id`; `tests/test_usage_claude.py` fails loudly if that is removed.
 
@@ -84,27 +84,27 @@ limitation rather than counted as zero. This matters because Anthropic documents
 background sessions draw on the same allowance as interactive ones, so quietly omitting
 them understates a real cost.
 
-Transcripts are large: **930 MB across 680 files** on the verification machine, largest
-single file **105 MB**. Every read is line-by-line and a test monkeypatches `Path.read_text`
-to raise, so a regression to whole-file reads fails rather than merely slowing down.
+Transcripts are large: 930 MB across 680 files on the verification machine, largest single
+file 105 MB. Every read is line-by-line, and a test monkeypatches `Path.read_text` to raise,
+so a regression to whole-file reads fails rather than merely slowing down.
 
 ### Codex
 
 Rollouts live at `~/.codex/sessions/YYYY/MM/DD/rollout-<timestamp>-<session-id>.jsonl`
 (`CODEX_HOME` relocates the root). The session id is in the filename.
 
-**`total_token_usage` is cumulative, and summing it is the trap.** Each
+`total_token_usage` is cumulative, and summing it is the trap. Each
 `event_msg`/`token_count` record carries a running total, verified monotonic. On the file
-used here, 16 events ran from 17,037 to 709,213 tokens; adding them up would have reported
-roughly **forty times** the real consumption. The last event is the session total.
+used here, 16 events ran from 17,037 to 709,213 tokens. Adding them up would have reported
+roughly forty times the real consumption. The last event is the session total.
 
-**Codex's arithmetic differs from Anthropic's.** `total_tokens == input_tokens +
+Codex's arithmetic differs from Anthropic's. `total_tokens == input_tokens +
 output_tokens`; `cached_input_tokens` is a *subset* of `input_tokens`, not an addition, and
 `reasoning_output_tokens` is a subset of `output_tokens`. Counts are re-expressed so the
 parts sum the same way, and a test asserts the derived total equals Codex's own reported
 total.
 
-**`session_index.jsonl` holds no counters.** Verified: its records carry only `id`,
+`session_index.jsonl` holds no counters. Verified: its records carry only `id`,
 `thread_name` and `updated_at`. It is not read here, and that is recorded as a collection
 note so the absence is not mistaken for an oversight.
 
@@ -124,10 +124,10 @@ Claude Code exposes no equivalent. What was checked on 2026-09-03:
 
 - No rate-limit file written by the CLI anywhere under the Claude home directory.
 - No `claude usage` subcommand (`claude usage --help` prints the general help).
-- `~/.claude/statusline-state.json` **does** contain `rl5` and `rl7` percentages, and it is
-  deliberately **not read**. `grep` showed it is written by `~/.claude/statusline.sh`, a
-  *user's own script*, not by Claude Code. It exists on exactly one machine. Reading it and
-  labelling the result "Claude quota" would be a fabricated number everywhere else.
+- `~/.claude/statusline-state.json` contains `rl5` and `rl7` percentages, and is deliberately
+  **not read**. `grep` showed it is written by `~/.claude/statusline.sh`, a *user's own
+  script*, not by Claude Code. It exists on exactly one machine. Reading it and labelling the
+  result "Claude quota" would be a fabricated number everywhere else.
 
 Anthropic's documentation that background sessions consume subscription usage the same as
 interactive ones is a fact about billing, not a machine-readable quota, and is not treated
@@ -138,7 +138,7 @@ as one.
 | Source | Why not |
 |---|---|
 | `~/.claude/statusline-state.json` | Written by a user's own statusline script, not by Claude Code. Machine-specific. |
-| `~/.claude/stats-cache.json` | A genuine Claude Code artifact with account-wide `modelUsage` and a `costUSD`, but it has **no session or cwd dimension**, so it cannot be attributed to a worktree. Reading it would rebuild an account-wide dashboard the incumbents already do better. |
+| `~/.claude/stats-cache.json` | A genuine Claude Code artifact with account-wide `modelUsage` and a `costUSD`, but it has no session or cwd dimension, so it cannot be attributed to a worktree. Reading it would rebuild an account-wide dashboard the incumbents already do better. |
 | Any web UI or undocumented HTTP endpoint | rollcall makes no network request. Scraping a limits page would be inventing an interface. |
 | `message.content`, tool arguments, tool output, reasoning | Counters only. A snapshot can be written to disk, served over HTTP and pasted into a bug report. A test asserts no fixture transcript text survives into serialised metrics. |
 
@@ -162,7 +162,7 @@ Consumption is joined onto the worktree that produced it. Two paths, tried in or
 | `PROCESS_CWD_ANCESTOR` | 0.45 | `ESTIMATED`, note names the basis |
 | `PATH_CONVENTION` | 0.25 | `ESTIMATED`, note names the basis |
 | `NONE` | 0.0 | not attributed at all |
-| recorded cwd, longest match | — | `DERIVED`, note names the directory |
+| recorded cwd, longest match | n/a | `DERIVED`, note names the directory |
 
 When several sessions feed one worktree, the **weakest** basis among them wins: a combined
 figure is only as trustworthy as its shakiest contributor.
@@ -215,12 +215,12 @@ ids are knowingly absent, and on a machine running them the cost column is `UNAV
 That is the table working, not failing.
 
 If *any* model contributing to a worktree is unpriced, the whole worktree's cost is
-withheld. A partial sum would be an undercount presented as a total. This holds **regardless
-of token count**: a record naming no model at all resolves to no price, so a bucket
-containing one reports `UNAVAILABLE` even if its counters are zero. An earlier version
-skipped zero-token models before the price lookup and so reported an available `~0.00`
-there, which reads as "this cost nothing" rather than "we could not price this". A zero is a
-value, and the two claims are not interchangeable.
+withheld. A partial sum would be an undercount presented as a total. Token count does not
+soften that: a record naming no model at all resolves to no price, so a bucket containing one
+reports `UNAVAILABLE` even if its counters are zero. An earlier version skipped zero-token
+models before the price lookup and so reported an available `~0.00` there, which reads as
+"this cost nothing" rather than "we could not price this". A zero is a value, and the two
+claims are not interchangeable.
 
 Stated limitations: long-context tiers are not modelled; only the 5-minute cache-write
 multiplier is; batch and enterprise pricing are not; and on a subscription plan a

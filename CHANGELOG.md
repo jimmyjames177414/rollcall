@@ -10,25 +10,25 @@ First release. Observe only.
 
 ### Added
 
-- **Ownership join** — correlates the OS process table, provider session metadata and
+- Ownership join: correlates the OS process table, provider session metadata and
   `git worktree list` into one read-only snapshot. Ownership is always a claim with a recorded
   basis (`PROVIDER_REPORTED_CWD`, `PROCESS_CWD`, `PROCESS_CWD_ANCESTOR`, `PATH_CONVENTION`) and a
   confidence, never an unqualified fact.
-- **`UNCLAIMED` detection** — worktrees with uncommitted changes whose owning process is no longer
-  alive. Liveness is PID-reuse safe: a pid must match its original `create_time` to count.
-- **Provider adapters** — Claude Code (via `claude agents --json` and `~/.claude`) and Codex (via
+- `UNCLAIMED` detection: worktrees with uncommitted changes whose owning process is no longer
+  alive. Liveness is PID-reuse safe, so a pid must match its original `create_time` to count.
+- Provider adapters for Claude Code (via `claude agents --json` and `~/.claude`) and Codex (via
   `~/.codex`). Gemini, Copilot and OpenCode ship as honest do-nothing stubs with all capabilities
   declared `False`.
-- **Per-field provenance** — `PROVIDER_REPORTED` / `OBSERVED` / `DERIVED` / `ESTIMATED` /
+- Per-field provenance: `PROVIDER_REPORTED` / `OBSERVED` / `DERIVED` / `ESTIMATED` /
   `UNAVAILABLE` on every value, enforced by the type.
-- **Risk engine** — shared worktree, dirty-unclaimed, same-file collision, stale base, prunable
+- Risk engine: shared worktree, dirty-unclaimed, same-file collision, stale base, prunable
   worktree, abandoned branch, high context, quota pressure. Pure function of a snapshot; every
   risk carries its evidence.
-- **Categorical health** — `OK` / `ATTENTION` / `AT_RISK` / `UNKNOWN`.
-- **CLI** — table view, `risks`, `sessions`, `worktrees`, `providers`, `search`, `serve`, `--json`,
+- Categorical health: `OK` / `ATTENTION` / `AT_RISK` / `UNKNOWN`.
+- CLI: table view, `risks`, `sessions`, `worktrees`, `providers`, `search`, `serve`, `--json`,
   `--demo`.
-- **Local web UI** — `rollcall serve`, bound to `127.0.0.1`, no build step, fully offline.
-- **Zero configuration** — no hooks, no wrapper, no config file. Repository roots are discovered
+- Local web UI. `rollcall serve` binds `127.0.0.1`, has no build step, and works offline.
+- Zero configuration. No hooks, no wrapper, no config file. Repository roots are discovered
   from the current directory, from agent working directories, and from provider history.
 
 ### Deliberately not included

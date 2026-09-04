@@ -18,7 +18,7 @@ offer is doing it by hand:
 > deletes keep the worktree or leave its directory on disk, so leftover directories can
 > accumulate. Directories git no longer recognizes don't appear in `git worktree list`, so
 > **remove those by hand**."
-> — [Claude Code docs, Agent View](https://code.claude.com/docs/en/agent-view)
+> Source: [Claude Code docs, Agent View](https://code.claude.com/docs/en/agent-view)
 
 ```bash
 uvx --from "git+https://github.com/jimmyjames177414/rollcall" rollcall --demo
@@ -45,7 +45,7 @@ The findings at the bottom are the point. Everything above them is a nicer `ps`.
 
 ## Why one source cannot answer this
 
-Every comparable tool reads exactly **one** source. rollcall reads three and joins them, and
+Every comparable tool reads exactly one source. rollcall reads three and joins them, and
 the interesting states exist only in the join.
 
 ```mermaid
@@ -64,14 +64,14 @@ session metadata you cannot say which agent it was.
 
 | Tool | Reads | Can it tell you a dirty worktree has no live owner? |
 |---|---|---|
-| Usage monitors | billing / token files | No — no model of a worktree |
-| Session dashboards | session files | No — never looks at the process table or git |
-| Worktree managers | worktrees **they created** | No — blind to worktrees made any other way |
-| Conflict detectors | git worktrees | No — no concept of *which agent* holds one |
+| Usage monitors | billing / token files | No: no model of a worktree |
+| Session dashboards | session files | No: never looks at the process table or git |
+| Worktree managers | worktrees **they created** | No: blind to worktrees made any other way |
+| Conflict detectors | git worktrees | No: no concept of *which agent* holds one |
 | **rollcall** | **process table + session metadata + git** | **Yes** |
 
 The closest cross-provider tool, [`agent-sessions`](https://github.com/jazzyalex/agent-sessions),
-is macOS-only, does not read the process table, and has no git functionality — its setup
+is macOS-only, does not read the process table, and has no git functionality. Its setup
 guidance tells you to *rename your terminal windows* so you can tell repos apart. That is the
 correlation rollcall computes.
 
@@ -86,7 +86,7 @@ carries how it was obtained:
 | `PROVIDER_REPORTED` | The provider said so |
 | `OBSERVED` | Read from the OS or git directly |
 | `DERIVED` | Computed by a rule with no free parameters |
-| `ESTIMATED` | Uses an assumption that could be wrong — renders with a `~` and states the assumption |
+| `ESTIMATED` | Uses an assumption that could be wrong; renders with a `~` and states the assumption |
 | `UNAVAILABLE` | Not exposed. Shown as `-`, never as `0`, never quietly omitted |
 
 The same rule governs ownership. It is a **claim with a recorded basis**, never a fact:
@@ -98,11 +98,11 @@ The same rule governs ownership. It is a **claim with a recorded basis**, never 
 | A live process's cwd *contains* the worktree | 0.45 |
 | The path looks like `.claude/worktrees/<name>` | 0.25 |
 
-That last one is evidence about a worktree's **origin**, never about a live owner — it
-outlives the process that created it, which is exactly the case it must not be mistaken for.
-`UNKNOWN` is a real answer and is reported as one.
+That last one is evidence about a worktree's origin, never about a live owner. It outlives the
+process that created it, which is exactly the case it must not be mistaken for. `UNKNOWN` is a
+real answer and is reported as one.
 
-**Liveness is PID-reuse safe.** A pid is not an identity: a process counts as alive only when
+Liveness is PID-reuse safe. A pid is not an identity: a process counts as alive only when
 its pid *and* its creation time still match. An orphan check that trusts a stale pid reports
 dead agents as alive, which is worse than not checking at all.
 
@@ -121,12 +121,12 @@ dead agents as alive, which is worse than not checking at all.
 
 ## For usage and quota, use something else
 
-Not false modesty — [Claude-Code-Usage-Monitor](https://github.com/Maciek-roboblog/Claude-Code-Usage-Monitor)
+Not false modesty. [Claude-Code-Usage-Monitor](https://github.com/Maciek-roboblog/Claude-Code-Usage-Monitor)
 (8,673★), [token-monitor](https://github.com/Javis603/token-monitor) (1,920★, 33+ tools),
 [claude-usage](https://github.com/phuryn/claude-usage) (2,196★) and
 [agent-sessions](https://github.com/jazzyalex/agent-sessions) (841★) are all better at it.
 rollcall's usage layer exists for one thing they structurally cannot do: attributing
-consumption **to a worktree**. Everything else it reports about usage is a courtesy.
+consumption to a worktree. Everything else it reports about usage is a courtesy.
 
 ## The local web UI
 
@@ -164,10 +164,10 @@ Exit codes carry the headline, which is what makes it usable unattended:
 | Code | Meaning |
 |---:|---|
 | `0` | Nothing needs a human |
-| `2` | At least one CRITICAL or HIGH finding — a dirty worktree with no live owner is one |
+| `2` | At least one CRITICAL or HIGH finding; a dirty worktree with no live owner is one |
 
 ```bash
-# .git/hooks/pre-push — don't push while work is stranded in another worktree
+# .git/hooks/pre-push: don't push while work is stranded in another worktree
 rollcall risks || exit 1
 ```
 
@@ -200,28 +200,28 @@ Those three stubs are honest absences, not oversights: their live-session semant
 verified, and shipping an adapter that guesses would be fabricating a capability. They are
 [good first issues](CONTRIBUTING.md#good-first-issues).
 
-**Claude background sessions expose no pid**, so their owner cannot be liveness-checked.
+Claude background sessions expose no pid, so their owner cannot be liveness-checked.
 rollcall says so rather than inventing one.
 
 ## Platforms, and the WSL blind spot
 
 Linux, macOS, Windows and WSL. CI runs the suite on all three OSes, on Python 3.10 and 3.13.
 
-**WSL is a first-class caveat, not a footnote.** Windows-side processes are not in `/proc`, so
-an agent started in Windows Terminal is invisible to a rollcall running in WSL, and the
-reverse. Reporting "0 agents" without saying why would be this tool's worst failure mode, so
-it is detected and printed as a limitation on every run that hits it.
+WSL is a first-class caveat. Windows-side processes are not in `/proc`, so an agent started in
+Windows Terminal is invisible to a rollcall running in WSL, and the reverse. Reporting
+"0 agents" without saying why would be this tool's worst failure mode, so it is detected and
+printed as a limitation on every run that hits it.
 
 ## Read next
 
-- [NOVELTY.md](NOVELTY.md) — the prior-art gate, run before any code was written. It renamed
+- [NOVELTY.md](NOVELTY.md): the prior-art gate, run before any code was written. It renamed
   this project and cut six planned features. It includes what competitors do better.
-- [PRODUCT-THESIS.md](PRODUCT-THESIS.md) — who this is for, and what would prove it wrong.
-- [docs/ownership.md](docs/ownership.md) — the join, in detail.
-- [docs/risks.md](docs/risks.md) — every rule and every threshold.
-- [docs/providers.md](docs/providers.md) — what was verified, and how.
-- [docs/ui.md](docs/ui.md) — what the terminal and web renderers show, and why.
-- [SECURITY.md](SECURITY.md) — an exhaustive list of what is read.
+- [PRODUCT-THESIS.md](PRODUCT-THESIS.md): who this is for, and what would prove it wrong.
+- [docs/ownership.md](docs/ownership.md): the join, in detail.
+- [docs/risks.md](docs/risks.md): every rule and every threshold.
+- [docs/providers.md](docs/providers.md): what was verified, and how.
+- [docs/ui.md](docs/ui.md): what the terminal and web renderers show, and why.
+- [SECURITY.md](SECURITY.md): an exhaustive list of what is read.
 
 ## When not to use this
 
