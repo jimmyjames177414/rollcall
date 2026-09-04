@@ -11,8 +11,8 @@
 
 </div>
 
-That state is not a hypothesis. It is in Anthropic's own documentation, and the remedy on
-offer is your hands:
+That state is not a hypothesis. It is in Anthropic's own documentation, where the remedy on
+offer is doing it by hand:
 
 > "Deleting a session in agent view removes the worktree Claude created for it, but some
 > deletes keep the worktree or leave its directory on disk, so leftover directories can
@@ -45,13 +45,13 @@ The findings at the bottom are the point. Everything above them is a nicer `ps`.
 
 ## Why one source cannot answer this
 
-Every comparable tool reads exactly **one** thing. rollcall reads three and joins them, and the
-interesting states only exist in the join.
+Every comparable tool reads exactly **one** source. rollcall reads three and joins them, and
+the interesting states exist only in the join.
 
 ```mermaid
 flowchart LR
   P["OS process table<br/>pid, creation time, cwd"] --> J{{"ownership join"}}
-  S["provider session metadata<br/>claude agents --json, Codex session files"] --> J
+  S["provider session metadata<br/>Claude agent list, Codex session files"] --> J
   G["git worktree list<br/>branch, dirty, ahead / behind"] --> J
   J --> A["ACTIVE<br/>a live process owns this worktree"]
   J --> U["UNCLAIMED<br/>uncommitted changes, no live owner"]
