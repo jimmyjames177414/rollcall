@@ -104,7 +104,10 @@ def discover_repositories(
                     _bare_state()
                     if record.is_bare
                     else read_working_state(
-                        record.path, default_branch=base, timeout_s=config.timeout_s
+                        record.path,
+                        default_branch=base,
+                        timeout_s=config.timeout_s,
+                        nested=[other.path for other in records if other is not record],
                     ),
                 )
             )

@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import requires_git
+from conftest import _git, requires_git
 from rollcall.gitscan import status
 from rollcall.gitscan.gitcmd import GitResult
 from rollcall.gitscan.status import StatusInfo, parse_status_porcelain_v2, read_working_state
@@ -219,6 +219,25 @@ def test_no_upstream_and_no_other_base_is_unavailable_not_zero(
     assert state.ahead.provenance is Provenance.UNAVAILABLE
     assert state.ahead.value is None
     assert state.ahead.note
+
+
+@requires_git
+def test_the_repositorys_own_worktrees_are_not_its_changes(git_repo: Path) -> None:
+    """Without `.claude/` in .gitignore the main folder was "1 uncommitted file, no owner"."""
+    for name in ("one", "two"):
+        _git(git_repo, "worktree", "add", "-q", f".claude/worktrees/{name}", "-b", name)
+    nested = [str(git_repo / ".claude" / "worktrees" / name) for name in ("one", "two")]
+
+    def untracked() -> tuple[str, ...]:
+        return read_working_state(
+            str(git_repo), default_branch="main", timeout_s=10.0, nested=nested
+        ).untracked_files
+
+    assert untracked() == ()
+    (git_repo / ".claude" / "settings.json").write_text("{}")
+    assert untracked() == (".claude/",), "a real file beside them must not disappear with them"
+    (git_repo / "notes.txt").write_text("x")
+    assert set(untracked()) == {".claude/", "notes.txt"}
 
 
 @requires_git
