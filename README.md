@@ -11,14 +11,15 @@
 
 </div>
 
-That state is not a hypothesis. It is in Anthropic's own documentation, where the remedy on
-offer is doing it by hand:
+That state is not a hypothesis. It is in Anthropic's own documentation:
 
 > "Deleting a session in agent view removes the worktree Claude created for it, but some
 > deletes keep the worktree or leave its directory on disk, so leftover directories can
-> accumulate. Directories git no longer recognizes don't appear in `git worktree list`, so
-> **remove those by hand**."
+> accumulate."
 > Source: [Claude Code docs, Agent View](https://code.claude.com/docs/en/agent-view)
+
+rollcall finds the ones that are still in `git worktree list`. A directory that git no longer
+recognizes is not in that list, so rollcall does not show it either.
 
 ```bash
 uvx --from "git+https://github.com/jimmyjames177414/rollcall" rollcall --demo
@@ -35,8 +36,8 @@ uvx --from "git+https://github.com/jimmyjames177414/rollcall" rollcall --demo
   1 worktree could not be attributed to any session.
 ```
 
-`--demo` renders a bundled synthetic snapshot and says so in a header the excerpt above
-elides. Drop the flag and it reads this machine. Nothing is written, nothing is sent, and no
+`--demo` renders a bundled synthetic snapshot and says so in a header. The excerpt above leaves
+that out, together with five of the eight rows and the notes at the end. Drop the flag and it reads this machine. Nothing is written, nothing is sent, and no
 account, hook, wrapper or config file is involved.
 
 <img src="https://raw.githubusercontent.com/jimmyjames177414/rollcall/main/docs/demo.png" alt="rollcall terminal output" width="100%">
