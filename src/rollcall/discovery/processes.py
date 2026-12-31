@@ -138,7 +138,7 @@ _WSL_MESSAGE = (
     "Linux side only."
 )
 
-_BASE_ATTRS = ("pid", "ppid", "name", "exe", "cmdline", "cwd", "create_time", "username")
+_BASE_ATTRS = ("pid", "ppid", "name", "exe", "cmdline", "cwd", "create_time", "username", "status")
 
 
 def _proc_attrs() -> list[str]:
@@ -286,6 +286,8 @@ def discover_processes(config: Config) -> tuple[list[AgentProcess], list[Collect
         pid = info.get("pid")
         if not isinstance(pid, int):
             continue
+        if info.get("status") == psutil.STATUS_ZOMBIE:
+            continue  # it has ended; its parent just has not collected it yet
         info_by_pid[pid] = info
         handles[pid] = proc
 

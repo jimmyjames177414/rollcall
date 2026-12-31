@@ -11,7 +11,7 @@ Exhaustively, so you can audit the claim rather than trust it:
 
 | Source | What is read | Why |
 |---|---|---|
-| OS process table (`psutil`) | pid, ppid, name, exe, **redacted** command line, cwd, create time, tty, username | The left-hand side of the ownership join |
+| OS process table (`psutil`) | pid, ppid, name, exe, **redacted** command line, cwd, create time, tty, username, status | The left-hand side of the ownership join |
 | `claude agents --json` | session id, cwd, kind, state, name, start time, pid | Authoritative session list |
 | `~/.claude/projects/` | **directory names only** for repository candidates; token counters from session files | Zero-config root discovery; usage attribution |
 | `~/.codex/` | session index entries and rollout file metadata | Codex session discovery |
