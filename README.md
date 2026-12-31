@@ -163,7 +163,7 @@ Exit codes carry the headline, which is what makes it usable unattended:
 
 | Code | Meaning |
 |---:|---|
-| `0` | Nothing needs a human |
+| `0` | No CRITICAL or HIGH finding. A folder whose owner is `UNKNOWN` does not raise one, so read the headline too |
 | `2` | At least one CRITICAL or HIGH finding; a dirty worktree with no live owner is one |
 
 ```bash

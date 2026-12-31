@@ -24,6 +24,7 @@ import textwrap
 import unicodedata
 
 from .model import (
+    OwnershipBasis,
     OwnershipState,
     ProviderCapabilities,
     Risk,
@@ -345,6 +346,26 @@ def _unclaimed_dirty(snapshot: Snapshot) -> list[Worktree]:
     return out
 
 
+def _maybe_owned_from_above(snapshot: Snapshot) -> list[Worktree]:
+    """Uncommitted work with nobody in it, where an agent runs in a folder above.
+
+    That agent may be working in it, so the state is UNKNOWN and not UNCLAIMED. It may just as
+    well have nothing to do with it, and one agent open in the repository root is ordinary, so
+    leaving these out of the headline would hide abandoned work most of the time.
+    """
+    out: list[Worktree] = []
+    for worktree in snapshot.worktrees:
+        ownership = snapshot.ownership_for(worktree.path)
+        if (
+            ownership
+            and ownership.state is OwnershipState.UNKNOWN
+            and ownership.basis is OwnershipBasis.PROCESS_CWD_ANCESTOR
+            and worktree.state.is_dirty
+        ):
+            out.append(worktree)
+    return out
+
+
 def _header_line(snapshot: Snapshot, *, color: bool, glyphs: _Glyphs, width: int) -> str:
     agents = _live_agents(snapshot)
     parts = [f"{agents} agent{'' if agents == 1 else 's'} live"]
@@ -363,19 +384,27 @@ def _header_line(snapshot: Snapshot, *, color: bool, glyphs: _Glyphs, width: int
 
 def _unclaimed_lines(snapshot: Snapshot, *, color: bool) -> list[str]:
     """The point of the tool. Printed even when the answer is zero."""
-    count = len(_unclaimed_dirty(snapshot))
+    maybe = len(_maybe_owned_from_above(snapshot))
+    count = len(_unclaimed_dirty(snapshot)) + maybe
+    # "owns" is more than is known about the ones an agent above may be working in.
+    verb = "sits in" if maybe else "owns"
     if count == 1:
-        text = "1 worktree holds uncommitted changes and no live process owns it."
+        text = f"1 worktree holds uncommitted changes and no live process {verb} it."
     else:
-        text = f"{count} worktrees hold uncommitted changes and no live process owns them."
+        text = f"{count} worktrees hold uncommitted changes and no live process {verb} them."
     code = _YELLOW + _BOLD if count else _GREEN
     lines = [_c(INDENT + text, code, color=color)]
+    if maybe:
+        subject = "It" if count == 1 else f"{maybe} of them"
+        text = f"{subject} may belong to an agent in a folder above, so the owner is UNKNOWN."
+        lines.append(_c(INDENT + text, _YELLOW, color=color))
 
     unknown = sum(
         1
         for w in snapshot.worktrees
         if (o := snapshot.ownership_for(w.path)) and o.state is OwnershipState.UNKNOWN
     )
+    unknown -= maybe  # already named above
     if unknown:
         noun = "worktree" if unknown == 1 else "worktrees"
         lines.append(

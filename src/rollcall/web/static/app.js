@@ -100,12 +100,24 @@ function renderHeadline(snap) {
     const owner = ownershipFor(snap, w.path);
     return owner && owner.state === 'UNCLAIMED' && changedFiles(w.state).length > 0;
   });
+  // Nobody in it, but an agent runs in a folder above: UNKNOWN, and still part of the headline.
+  const maybe = snap.worktrees.filter((w) => {
+    const owner = ownershipFor(snap, w.path);
+    return owner && owner.state === 'UNKNOWN' && owner.basis === 'process_cwd_ancestor' &&
+      changedFiles(w.state).length > 0;
+  }).length;
+  const count = unclaimed.length + maybe;
+  const verb = maybe ? 'sits in' : 'owns';
   const node = document.getElementById('headline');
   node.textContent =
-    unclaimed.length === 1
-      ? '1 worktree holds uncommitted changes and no live process owns it.'
-      : unclaimed.length + ' worktrees hold uncommitted changes and no live process owns them.';
-  node.classList.toggle('alarm', unclaimed.length > 0);
+    (count === 1
+      ? '1 worktree holds uncommitted changes and no live process ' + verb + ' it.'
+      : count + ' worktrees hold uncommitted changes and no live process ' + verb + ' them.') +
+    (maybe
+      ? ' ' + (count === 1 ? 'It' : maybe + ' of them') +
+        ' may belong to an agent in a folder above, so the owner is UNKNOWN.'
+      : '');
+  node.classList.toggle('alarm', count > 0);
 }
 
 function renderRisks(snap) {
