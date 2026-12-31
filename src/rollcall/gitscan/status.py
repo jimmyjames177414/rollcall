@@ -229,7 +229,9 @@ def _last_commit_at(path: str, info: StatusInfo, timeout_s: float) -> Observed[d
     if not result.ok or not stamp:
         return unavailable(SRC_GIT, result.error or "no commit date available")
     try:
-        return observed(datetime.fromisoformat(stamp), SRC_GIT)
+        # Newer git writes UTC as "Z", which Python 3.10 cannot parse.
+        text = stamp[:-1] + "+00:00" if stamp.endswith("Z") else stamp
+        return observed(datetime.fromisoformat(text), SRC_GIT)
     except ValueError:
         return unavailable(SRC_GIT, f"unparseable commit date {stamp!r}")
 

@@ -14,11 +14,15 @@ indistinguishable from "up to date" and would be a lie by layout.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
+import pytest
+
 from conftest import requires_git
-from rollcall.gitscan.status import parse_status_porcelain_v2, read_working_state
+from rollcall.gitscan import status
+from rollcall.gitscan.gitcmd import GitResult
+from rollcall.gitscan.status import StatusInfo, parse_status_porcelain_v2, read_working_state
 from rollcall.provenance import Provenance
 
 
@@ -222,6 +226,16 @@ def test_the_last_commit_time_is_read(git_repo_with_worktrees: Path) -> None:
     state = read_working_state(str(git_repo_with_worktrees), default_branch="main", timeout_s=10.0)
     assert state.last_commit_at is not None
     assert isinstance(state.last_commit_at.value, datetime)
+
+
+def test_a_commit_time_in_utc_is_read_the_way_newer_git_writes_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """git used to end a UTC time in "+00:00" and now ends it in "Z"."""
+    answer = GitResult(ok=True, stdout="2026-09-04T16:29:19Z\n", stderr="", returncode=0)
+    monkeypatch.setattr(status, "run_git", lambda *a, **k: answer)
+    stamp = status._last_commit_at("/repo", StatusInfo(), 1.0)
+    assert stamp.value == datetime(2026, 9, 4, 16, 29, 19, tzinfo=timezone.utc)
 
 
 @requires_git
