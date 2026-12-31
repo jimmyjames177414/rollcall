@@ -4,6 +4,17 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- An agent open in the main folder no longer drops abandoned work out of the headline. Those
+  folders stay `UNKNOWN`, and are counted with the reason in a line of its own.
+- Agents that have ended but were not yet collected by their parent no longer count as live.
+- The main folder is no longer reported as uncommitted because of its own worktrees.
+- The last commit time is read on Python 3.10 when git writes UTC as `Z`.
+- The docs say which leftover directories rollcall cannot see, and what it reads in session files.
+
 ## [0.1.0] - 2026-09-03
 
 First release. Observe only.

@@ -431,10 +431,10 @@ def _risk_line(snapshot: Snapshot, *, color: bool) -> list[str]:
         if part
     )
     total = critical + high
-    noun = "finding" if total == 1 else "findings"
+    noun = "finding needs" if total == 1 else "findings need"
     return [
         _c(
-            INDENT + f"{total} {noun} need attention ({counts}). Run: rollcall risks",
+            INDENT + f"{total} {noun} attention ({counts}). Run: rollcall risks",
             _RED,
             color=color,
         )

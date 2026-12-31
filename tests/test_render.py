@@ -251,6 +251,13 @@ def test_an_agent_in_the_main_folder_does_not_hide_abandoned_work() -> None:
         assert "1 worktree could not be attributed to any session." in out
 
 
+def test_one_finding_needs_and_two_need() -> None:
+    snapshot = mixed_snapshot()
+    one = dataclasses.replace(snapshot, risks=snapshot.risks[:1])
+    assert "1 finding needs attention (1 critical)." in render.render_table(one, color=False)
+    assert "2 findings need attention" in render.render_table(snapshot, color=False)
+
+
 def test_the_headline_adds_the_uncertain_ones_to_the_unclaimed_ones() -> None:
     snapshot = mixed_snapshot()
     dirty = make_working_state(dirty=("x.py",))
