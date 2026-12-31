@@ -86,7 +86,7 @@ fabricated on every other.
 (`CLAUDE_CONFIG_DIR` relocates the root, and is honoured here because the usage layer
 honours it. Two layers disagreeing about where a provider's files live is a silent way to
 report nothing and call it zero). Only two
-things are taken from it, and the transcripts themselves are never read:
+things are taken from it here, and the model (next section):
 
 1. The file's modification time, used as `last_activity` (`OBSERVED`, with a note saying it
    is a file mtime rather than a provider-reported field).

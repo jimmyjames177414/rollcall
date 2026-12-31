@@ -115,8 +115,8 @@ dead agents as alive, which is worse than not checking at all.
   asserts a real scan leaves the index byte-identical.
 - **Never launches, resumes, kills or controls an agent.** Observation only.
 - **Never deletes a worktree.** It will tell you one looks abandoned. Acting is yours.
-- **Never reads your conversations.** Session *titles* are metadata and are read. Session
-  *bodies* are not.
+- **Never keeps or shows your conversations.** Session *titles* are metadata and are read. Of the
+  session files themselves it keeps only the model name and the token counters.
 - **Never sends anything anywhere.** The web UI binds `127.0.0.1`, vendors all its CSS and JS,
   and works with the network cable out.
 
