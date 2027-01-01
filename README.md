@@ -11,6 +11,10 @@
 
 </div>
 
+https://github.com/user-attachments/assets/bc1a3346-230d-4ff9-9c19-36c5e853ea4b
+
+<p align="center"><sub>74 seconds: four agents work in four folders, one window is closed, and rollcall finds the six changed files it left behind. The output shown is from a real run with Claude Code sessions in a made-up project. The voices are computer-made.</sub></p>
+
 That state is not a hypothesis. It is in Anthropic's own documentation:
 
 > "Deleting a session in agent view removes the worktree Claude created for it, but some
