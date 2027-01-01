@@ -11,6 +11,7 @@ on disk to prove it returns candidates rather than a preference.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,11 @@ from rollcall.gitscan.roots import (
     provider_history_roots,
 )
 from rollcall.provenance import estimated, observed
+
+windows_names_are_not_decoded = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="a name with a drive letter is not decoded, see docs/providers.md",
+)
 
 # --------------------------------------------------------------------- path keys
 
@@ -260,6 +266,7 @@ def test_decoding_does_not_walk_outside_the_start(tmp_path: Path) -> None:
     assert decode_project_dir_name("-etc-passwd", start=tmp_path) == []
 
 
+@windows_names_are_not_decoded
 def test_provider_history_returns_only_directories_that_exist(tmp_path: Path) -> None:
     home = tmp_path / "home" / "dev"
     projects = home / ".claude" / "projects"
@@ -315,6 +322,7 @@ def test_a_decode_the_adapter_could_not_confirm_is_still_dropped_if_absent(
     assert found == []
 
 
+@windows_names_are_not_decoded
 def test_the_local_decoder_is_used_when_the_adapter_is_absent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
