@@ -12,6 +12,7 @@ All notable changes to this project are documented here. Format follows
   folders stay `UNKNOWN`, and are counted with the reason in a line of its own.
 - Agents that have ended but were not yet collected by their parent no longer count as live.
 - The main folder is no longer reported as uncommitted because of its own worktrees.
+- On Windows, folders are written with `\` like everywhere else, and the main folder comes first.
 - The last commit time is read on Python 3.10 when git writes UTC as `Z`.
 - The docs say which leftover directories rollcall cannot see, and what it reads in session files.
 

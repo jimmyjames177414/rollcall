@@ -11,6 +11,8 @@ invocation that is not on its read-only allowlist.
 
 from __future__ import annotations
 
+import os
+
 from ..config import Config
 from ..model import (
     AgentProcess,
@@ -113,7 +115,8 @@ def discover_repositories(
             )
 
     repositories.sort(key=lambda r: r.root)
-    worktrees.sort(key=lambda w: (w.repo_root, w.path))
+    # On Windows git may give the main folder in another letter case than the rest.
+    worktrees.sort(key=lambda w: (os.path.normcase(w.repo_root), os.path.normcase(w.path)))
     return repositories, worktrees, notes
 
 
