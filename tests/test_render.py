@@ -268,6 +268,27 @@ def test_the_headline_adds_the_uncertain_ones_to_the_unclaimed_ones() -> None:
     assert "1 of them may belong to an agent in a folder above" in out
 
 
+def test_when_all_of_them_are_uncertain_it_says_they() -> None:
+    dirty = make_working_state(dirty=("x.py",))
+    second = make_worktree("/repo/wt/second", is_primary=False, branch="b", state=dirty)
+    snapshot = mixed_snapshot()
+    snapshot = dataclasses.replace(snapshot, worktrees=(*snapshot.worktrees, second))
+    for path in ("/repo/wt/dirty", "/repo/wt/second"):
+        snapshot = _with_an_agent_above(snapshot, path)
+    out = render.render_table(snapshot, color=False)
+    assert "They may belong to an agent in a folder above" in out
+
+
+def test_risks_view_is_not_calm_while_work_lies_abandoned() -> None:
+    snapshot = dataclasses.replace(
+        _with_an_agent_above(mixed_snapshot(), "/repo/wt/dirty"), risks=()
+    )
+    out = render.render_risks(snapshot, color=False)
+    assert "0 findings" in out
+    assert "nothing needs attention" not in out
+    assert "1 worktree holds uncommitted changes" in out
+
+
 def test_a_clean_folder_below_an_agent_is_not_in_the_headline() -> None:
     snapshot = _with_an_agent_above(make_snapshot(), "/repo")
     out = render.render_table(snapshot, color=False)

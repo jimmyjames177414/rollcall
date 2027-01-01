@@ -114,7 +114,7 @@ function renderHeadline(snap) {
       ? '1 worktree holds uncommitted changes and no live process ' + verb + ' it.'
       : count + ' worktrees hold uncommitted changes and no live process ' + verb + ' them.') +
     (maybe
-      ? ' ' + (count === 1 ? 'It' : maybe + ' of them') +
+      ? ' ' + (count === 1 ? 'It' : maybe === count ? 'They' : maybe + ' of them') +
         ' may belong to an agent in a folder above, so the owner is UNKNOWN.'
       : '');
   node.classList.toggle('alarm', count > 0);

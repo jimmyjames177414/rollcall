@@ -395,7 +395,7 @@ def _unclaimed_lines(snapshot: Snapshot, *, color: bool) -> list[str]:
     code = _YELLOW + _BOLD if count else _GREEN
     lines = [_c(INDENT + text, code, color=color)]
     if maybe:
-        subject = "It" if count == 1 else f"{maybe} of them"
+        subject = "It" if count == 1 else "They" if maybe == count else f"{maybe} of them"
         text = f"{subject} may belong to an agent in a folder above, so the owner is UNKNOWN."
         lines.append(_c(INDENT + text, _YELLOW, color=color))
 
@@ -730,7 +730,7 @@ def render_risks(snapshot: Snapshot, *, color: bool = True) -> str:
     lines.append(_c(head, _BOLD, color=color) + " " * gap + _c(right, _DIM, color=color))
     lines.append("")
 
-    if not risks:
+    if not risks and not _unclaimed_dirty(snapshot) and not _maybe_owned_from_above(snapshot):
         lines.append(_c(INDENT + "nothing needs attention.", _GREEN, color=color))
     gutter = INDENT + " " * 12
     for risk in risks:
