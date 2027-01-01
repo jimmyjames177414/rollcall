@@ -34,6 +34,7 @@ class FakeProcess:
         create_time: float | None = 1_780_000_000.0,
         username: str | None = "dev",
         terminal: str | None = "/dev/pts/1",
+        status: str = psutil.STATUS_SLEEPING,
         as_dict_error: BaseException | None = None,
         cwd_error: BaseException | None = None,
         create_time_error: BaseException | None = None,
@@ -49,6 +50,7 @@ class FakeProcess:
             "create_time": create_time,
             "username": username,
             "terminal": terminal,
+            "status": status,
         }
         self._as_dict_error = as_dict_error
         self._cwd_error = cwd_error
@@ -134,6 +136,17 @@ def test_results_are_sorted_by_pid(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 # ------------------------------------------------------------------ failures that are normal
+
+
+def test_an_agent_that_ended_but_was_not_collected_is_not_live(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Common in containers, where nothing reaps orphans. Counted as live, it turned every
+    folder of a dead agent into UNKNOWN."""
+    install(monkeypatch, FakeProcess(10), FakeProcess(11, status=psutil.STATUS_ZOMBIE))
+    found, notes = mod.discover_processes(Config())
+    assert [p.pid for p in found] == [10]
+    assert notes == []
 
 
 def test_a_process_that_vanishes_mid_scan_is_not_an_error(monkeypatch: pytest.MonkeyPatch) -> None:

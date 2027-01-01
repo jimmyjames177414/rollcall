@@ -11,9 +11,9 @@ Exhaustively, so you can audit the claim rather than trust it:
 
 | Source | What is read | Why |
 |---|---|---|
-| OS process table (`psutil`) | pid, ppid, name, exe, **redacted** command line, cwd, create time, tty, username | The left-hand side of the ownership join |
+| OS process table (`psutil`) | pid, ppid, name, exe, **redacted** command line, cwd, create time, tty, username, status | The left-hand side of the ownership join |
 | `claude agents --json` | session id, cwd, kind, state, name, start time, pid | Authoritative session list |
-| `~/.claude/projects/` | **directory names only** for repository candidates; token counters from session files | Zero-config root discovery; usage attribution |
+| `~/.claude/projects/` | **directory names only** for repository candidates; from session files the token counters, and the model name, which it looks for in the last 512 KB of each | Zero-config root discovery; usage attribution; the MODEL column |
 | `~/.codex/` | session index entries and rollout file metadata | Codex session discovery |
 | `git` | `worktree list`, `status`, `rev-parse`, `rev-list`, `for-each-ref`, `log -1` | Worktree and working-copy state |
 
@@ -25,9 +25,11 @@ Exhaustively, so you can audit the claim rather than trust it:
 - **Never runs a git command without `--no-optional-locks`.** rollcall reads working directories
   that live agents are actively using; contending for `index.lock` would make it harmful rather
   than merely useless.
-- **Never reads conversation content.** Session *titles* are metadata and are read. Session
-  *bodies* are your private conversation with a model and are out of scope. The usage layer
-  extracts token counters and nothing else.
+- **Never keeps or shows conversation content.** Session *titles* are metadata and are read.
+  Session *bodies* are your private conversation with a model. The counters and the model name
+  stand in the same files, line by line beside it, so rollcall opens those files, takes these
+  fields out of each line, and drops the rest. No prose, tool input or tool output gets into a
+  snapshot.
 - **Never sends anything anywhere.** No telemetry, no account, no update check, no CDN. The web UI
   binds `127.0.0.1`, vendors all of its CSS and JS, and works with the network cable out.
 - **Never launches, resumes, kills or controls an agent.** Observation only.

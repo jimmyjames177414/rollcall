@@ -114,7 +114,12 @@ def list_worktrees(probe_dir: str, timeout_s: float) -> tuple[list[WorktreeRecor
     result = run_git(["worktree", "list", "--porcelain"], cwd=probe_dir, timeout_s=timeout_s)
     if not result.ok:
         return [], result
-    return parse_worktree_porcelain(result.stdout), result
+    # git writes "/" on Windows too. Everything else here, and the reader, has "\\".
+    records = [
+        dataclasses.replace(r, path=r.path.replace("/", os.sep))
+        for r in parse_worktree_porcelain(result.stdout)
+    ]
+    return records, result
 
 
 def build_worktree(record: WorktreeRecord, repo_root: str, state: WorkingState) -> Worktree:

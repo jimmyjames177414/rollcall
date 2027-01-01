@@ -222,6 +222,79 @@ def test_unknown_ownership_is_reported_separately_from_unclaimed() -> None:
     assert "1 worktree could not be attributed to any session." in out
 
 
+def _with_an_agent_above(snapshot: Snapshot, path: str) -> Snapshot:
+    """The same machine once somebody opens an agent in the repository root."""
+    above = make_ownership(
+        path,
+        state=OwnershipState.UNKNOWN,
+        session_id=None,
+        pid=1000,
+        basis=OwnershipBasis.PROCESS_CWD_ANCESTOR,
+        owner_alive=None,
+        confidence=0.45,
+    )
+    kept = tuple(o for o in snapshot.ownerships if o.worktree_path != path)
+    return dataclasses.replace(snapshot, ownerships=(*kept, above))
+
+
+def test_an_agent_in_the_main_folder_does_not_hide_abandoned_work() -> None:
+    """One session open in the repository root is ordinary, and it makes the owner of every
+    folder beneath it uncertain. Uncertain is not "0 worktrees"."""
+    snapshot = _with_an_agent_above(mixed_snapshot(), "/repo/wt/dirty")
+    for out in (
+        render.render_table(snapshot, color=False),
+        render.render_summary(snapshot, color=False),
+    ):
+        assert "1 worktree holds uncommitted changes and no live process sits in it." in out
+        assert "It may belong to an agent in a folder above, so the owner is UNKNOWN." in out
+        # /repo/wt/gone is still the only one with no basis at all
+        assert "1 worktree could not be attributed to any session." in out
+
+
+def test_one_finding_needs_and_two_need() -> None:
+    snapshot = mixed_snapshot()
+    one = dataclasses.replace(snapshot, risks=snapshot.risks[:1])
+    assert "1 finding needs attention (1 critical)." in render.render_table(one, color=False)
+    assert "2 findings need attention" in render.render_table(snapshot, color=False)
+
+
+def test_the_headline_adds_the_uncertain_ones_to_the_unclaimed_ones() -> None:
+    snapshot = mixed_snapshot()
+    dirty = make_working_state(dirty=("x.py",))
+    second = make_worktree("/repo/wt/second", is_primary=False, branch="b", state=dirty)
+    snapshot = dataclasses.replace(snapshot, worktrees=(*snapshot.worktrees, second))
+    out = render.render_table(_with_an_agent_above(snapshot, "/repo/wt/second"), color=False)
+    assert "2 worktrees hold uncommitted changes and no live process sits in them." in out
+    assert "1 of them may belong to an agent in a folder above" in out
+
+
+def test_when_all_of_them_are_uncertain_it_says_they() -> None:
+    dirty = make_working_state(dirty=("x.py",))
+    second = make_worktree("/repo/wt/second", is_primary=False, branch="b", state=dirty)
+    snapshot = mixed_snapshot()
+    snapshot = dataclasses.replace(snapshot, worktrees=(*snapshot.worktrees, second))
+    for path in ("/repo/wt/dirty", "/repo/wt/second"):
+        snapshot = _with_an_agent_above(snapshot, path)
+    out = render.render_table(snapshot, color=False)
+    assert "They may belong to an agent in a folder above" in out
+
+
+def test_risks_view_is_not_calm_while_work_lies_abandoned() -> None:
+    snapshot = dataclasses.replace(
+        _with_an_agent_above(mixed_snapshot(), "/repo/wt/dirty"), risks=()
+    )
+    out = render.render_risks(snapshot, color=False)
+    assert "0 findings" in out
+    assert "nothing needs attention" not in out
+    assert "1 worktree holds uncommitted changes" in out
+
+
+def test_a_clean_folder_below_an_agent_is_not_in_the_headline() -> None:
+    snapshot = _with_an_agent_above(make_snapshot(), "/repo")
+    out = render.render_table(snapshot, color=False)
+    assert "0 worktrees hold uncommitted changes and no live process owns them." in out
+
+
 def test_header_counts_agents_worktrees_and_repos() -> None:
     out = render.render_table(mixed_snapshot(), color=False)
     header = out.splitlines()[0]

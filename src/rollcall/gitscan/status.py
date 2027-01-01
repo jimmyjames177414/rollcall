@@ -25,11 +25,13 @@ from __future__ import annotations
 
 import dataclasses
 import os
+from collections.abc import Sequence
 from datetime import datetime
 
 from ..model import WorkingState
 from ..provenance import SRC_GIT, Observed, derived, observed, unavailable
 from .gitcmd import run_git
+from .roots import is_strict_ancestor, path_key
 
 _DETACHED = "(detached)"
 _INITIAL = "(initial)"
@@ -140,10 +142,54 @@ def parse_status_porcelain_v2(text: str) -> StatusInfo:
     )
 
 
+def _without_nested(
+    path: str, untracked: tuple[str, ...], nested: Sequence[str], timeout_s: float
+) -> tuple[str, ...]:
+    """Drop untracked entries that are only the repository's other worktrees.
+
+    git shows a worktree inside this one as an untracked directory, and collapses it into the
+    topmost one: ``.claude/`` for ``.claude/worktrees/x``. Each worktree is reported on its own,
+    so here it is not work that somebody left. A collapsed directory is opened to see whether it
+    holds anything else, and stays when it does or when that cannot be told.
+    """
+    inside = {path_key(other) for other in nested}
+    kept: list[str] = []
+    for entry in untracked:
+        key = path_key(os.path.join(path, entry))
+        if key in inside:
+            continue
+        if entry.endswith("/") and any(is_strict_ancestor(key, other) for other in inside):
+            listed = run_git(
+                [
+                    "status",
+                    "--porcelain=v2",
+                    "-z",
+                    "--untracked-files=all",
+                    "--",
+                    f":(literal){entry}",
+                ],
+                cwd=path,
+                timeout_s=timeout_s,
+            )
+            files = parse_status_porcelain_v2(listed.stdout).untracked if listed.ok else (entry,)
+            if all(path_key(os.path.join(path, file)) in inside for file in files):
+                continue
+        kept.append(entry)
+    return tuple(kept)
+
+
 def read_working_state(
-    path: str, *, default_branch: str | None, timeout_s: float, exists: bool | None = None
+    path: str,
+    *,
+    default_branch: str | None,
+    timeout_s: float,
+    exists: bool | None = None,
+    nested: Sequence[str] = (),
 ) -> WorkingState:
-    """Read one worktree's working state, or say why it could not be read."""
+    """Read one worktree's working state, or say why it could not be read.
+
+    ``nested`` names the repository's other worktrees, which are not changes in this one.
+    """
     on_disk = _is_dir(path) if exists is None else exists
     if not on_disk:
         return WorkingState(
@@ -171,7 +217,7 @@ def read_working_state(
     return WorkingState(
         dirty_files=modified,
         staged_files=info.staged,
-        untracked_files=info.untracked,
+        untracked_files=_without_nested(path, info.untracked, nested, timeout_s),
         ahead=ahead,
         behind=behind,
         base_branch=base,
@@ -229,7 +275,9 @@ def _last_commit_at(path: str, info: StatusInfo, timeout_s: float) -> Observed[d
     if not result.ok or not stamp:
         return unavailable(SRC_GIT, result.error or "no commit date available")
     try:
-        return observed(datetime.fromisoformat(stamp), SRC_GIT)
+        # Newer git writes UTC as "Z", which Python 3.10 cannot parse.
+        text = stamp[:-1] + "+00:00" if stamp.endswith("Z") else stamp
+        return observed(datetime.fromisoformat(text), SRC_GIT)
     except ValueError:
         return unavailable(SRC_GIT, f"unparseable commit date {stamp!r}")
 

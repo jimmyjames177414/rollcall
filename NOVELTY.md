@@ -105,6 +105,8 @@ This is not a hypothesised problem. Anthropic documents it, and the current reme
 > hand**."
 > Source: [Claude Code docs, Agent View](https://code.claude.com/docs/en/agent-view)
 
+rollcall covers the ones git still lists. A directory git no longer recognizes stays a manual job.
+
 The closest competitor's own documentation confirms the gap. `agent-sessions` covers more
 providers than rollcall will and does per-session burn attribution better. It is macOS-only, it
 does not read the OS process table, and it has no git functionality at all: no repositories,

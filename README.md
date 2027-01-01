@@ -11,14 +11,19 @@
 
 </div>
 
-That state is not a hypothesis. It is in Anthropic's own documentation, where the remedy on
-offer is doing it by hand:
+https://github.com/user-attachments/assets/bc1a3346-230d-4ff9-9c19-36c5e853ea4b
+
+<p align="center"><sub>74 seconds: four agents work in four folders, one window is closed, and rollcall finds the six changed files it left behind. The output shown is from a real run with Claude Code sessions in a made-up project. The voices are computer-made.</sub></p>
+
+That state is not a hypothesis. It is in Anthropic's own documentation:
 
 > "Deleting a session in agent view removes the worktree Claude created for it, but some
 > deletes keep the worktree or leave its directory on disk, so leftover directories can
-> accumulate. Directories git no longer recognizes don't appear in `git worktree list`, so
-> **remove those by hand**."
+> accumulate."
 > Source: [Claude Code docs, Agent View](https://code.claude.com/docs/en/agent-view)
+
+rollcall finds the ones that are still in `git worktree list`. A directory that git no longer
+recognizes is not in that list, so rollcall does not show it either.
 
 ```bash
 uvx --from "git+https://github.com/jimmyjames177414/rollcall" rollcall --demo
@@ -35,8 +40,8 @@ uvx --from "git+https://github.com/jimmyjames177414/rollcall" rollcall --demo
   1 worktree could not be attributed to any session.
 ```
 
-`--demo` renders a bundled synthetic snapshot and says so in a header the excerpt above
-elides. Drop the flag and it reads this machine. Nothing is written, nothing is sent, and no
+`--demo` renders a bundled synthetic snapshot and says so in a header. The excerpt above leaves
+that out, together with five of the eight rows and the notes at the end. Drop the flag and it reads this machine. Nothing is written, nothing is sent, and no
 account, hook, wrapper or config file is involved.
 
 <img src="https://raw.githubusercontent.com/jimmyjames177414/rollcall/main/docs/demo.png" alt="rollcall terminal output" width="100%">
@@ -114,8 +119,8 @@ dead agents as alive, which is worse than not checking at all.
   asserts a real scan leaves the index byte-identical.
 - **Never launches, resumes, kills or controls an agent.** Observation only.
 - **Never deletes a worktree.** It will tell you one looks abandoned. Acting is yours.
-- **Never reads your conversations.** Session *titles* are metadata and are read. Session
-  *bodies* are not.
+- **Never keeps or shows your conversations.** Session *titles* are metadata and are read. Of the
+  session files themselves it keeps only the model name and the token counters.
 - **Never sends anything anywhere.** The web UI binds `127.0.0.1`, vendors all its CSS and JS,
   and works with the network cable out.
 
@@ -163,7 +168,7 @@ Exit codes carry the headline, which is what makes it usable unattended:
 
 | Code | Meaning |
 |---:|---|
-| `0` | Nothing needs a human |
+| `0` | No CRITICAL or HIGH finding. A folder whose owner is `UNKNOWN` does not raise one, so read the headline too |
 | `2` | At least one CRITICAL or HIGH finding; a dirty worktree with no live owner is one |
 
 ```bash

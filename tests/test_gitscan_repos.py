@@ -148,7 +148,8 @@ def test_discovery_reports_one_repository_and_all_of_its_worktrees(
     assert [r.name for r in repositories] == ["repo"]
     assert [Path(w.path).name for w in worktrees] == ["repo", "ahead", "clean", "dirty"]
     assert sum(w.is_primary for w in worktrees) == 1
-    assert all(w.repo_root == str(git_repo_with_worktrees) for w in worktrees)
+    root = path_key(str(git_repo_with_worktrees))
+    assert all(path_key(w.repo_root) == root for w in worktrees)
     assert notes == []
 
 

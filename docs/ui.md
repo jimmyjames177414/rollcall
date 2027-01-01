@@ -15,7 +15,16 @@ tool can produce, and it is printed on every run, including when the count is ze
 suppressed line is ambiguous: the reader cannot tell "none" from "not checked". Zero is a
 real answer, so it is said out loud.
 
-When some worktrees could not be attributed at all, a second line says so separately.
+An agent open in the repository root might be working in any folder beneath it, so those
+folders are `UNKNOWN`. When one of them holds uncommitted changes it still counts in that line,
+which then reads `no live process sits in it`, and a second line says why the owner is not known:
+
+```
+  1 worktree holds uncommitted changes and no live process sits in it.
+  It may belong to an agent in a folder above, so the owner is UNKNOWN.
+```
+
+When some worktrees could not be attributed at all, another line says so separately.
 `UNKNOWN` is not folded into `UNCLAIMED`: "nobody owns this" and "we could not tell" are
 different answers and the tool has to be able to say which one it means.
 
